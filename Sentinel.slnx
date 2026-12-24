@@ -1,6 +1,10 @@
 <Solution>
   <Folder Name="/Элементы решения/">
+    <File Path=".env.example" />
+    <File Path=".gitignore" />
     <File Path="CHANGELOG.md" />
+    <File Path="compose.yaml" />
+    <File Path="global.json" />
     <File Path="README.md" />
   </Folder>
   <Project Path="IntegrationTests/Sentinel.IntegrationTests.csproj" Id="8923b14e-4a3b-4edd-9aa7-0a0b20e50082" />
