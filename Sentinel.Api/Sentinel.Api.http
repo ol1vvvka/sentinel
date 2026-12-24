@@ -1,0 +1,6 @@
+@sentinel_dashboard_HostAddress = http://localhost:5146
+
+GET {{sentinel_dashboard_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

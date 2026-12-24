@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/Элементы решения/">
+    <File Path="CHANGELOG.md" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="IntegrationTests/Sentinel.IntegrationTests.csproj" Id="8923b14e-4a3b-4edd-9aa7-0a0b20e50082" />
+  <Project Path="Sentinel.Api/Sentinel.Api.csproj" />
+  <Project Path="Sentinel.Application/Sentinel.Application.csproj" Id="935488f2-055c-4308-a136-5aa361aecc89" />
+  <Project Path="Sentinel.Dashboard/Sentinel.Dashboard.csproj" Id="b934a40e-a994-4264-a07d-1d3f6b82c881" />
+  <Project Path="Sentinel.Domain/Sentinel.Domain.csproj" Id="64cbb2ab-422e-46ed-b741-ead50d96e160" />
+  <Project Path="Sentinel.Infrastructure/Sentinel.Infrastructure.csproj" Id="26aea633-47d4-4e55-a98b-a1a0fc5d78c8" />
+  <Project Path="Sentinel.UnitTests/Sentinel.UnitTests.csproj" Id="da681174-0b5e-4860-9de5-fc895362b307" />
+</Solution>
