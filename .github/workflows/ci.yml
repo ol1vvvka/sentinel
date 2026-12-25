@@ -25,11 +25,11 @@ jobs:
     steps:
       # Получение исходного кода
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Установка .NET SDK согласно global.json
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
 
@@ -72,7 +72,7 @@ jobs:
       # Сохранение результатов тестирования
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: test-results
           path: TestResults/
@@ -97,7 +97,7 @@ jobs:
       # Сохранение отчёта безопасности
       - name: Upload security report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: security-report
           path: vulnerability-report.txt
