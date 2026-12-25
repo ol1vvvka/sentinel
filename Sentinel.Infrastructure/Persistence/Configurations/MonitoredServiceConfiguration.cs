@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Sentinel.Domain.Entities;
+using Sentinel.Domain.Constants;
 
 namespace Sentinel.Infrastructure.Persistence.Configurations
 {
@@ -32,17 +33,17 @@ namespace Sentinel.Infrastructure.Persistence.Configurations
             // Основная информация о сервисе.
             builder.Property(service => service.Name)
                 .HasColumnName("name")
-                .HasMaxLength(200)
+                .HasMaxLength(MonitoredServiceConstraints.MaxNameLength)
                 .IsRequired();
 
             builder.Property(service => service.Description)
                 .HasColumnName("description")
-                .HasMaxLength(2000)
+                .HasMaxLength(MonitoredServiceConstraints.MaxDescriptionLength)
                 .IsRequired(false);
 
             builder.Property(service => service.Url)
                 .HasColumnName("url")
-                .HasMaxLength(2048)
+                .HasMaxLength(MonitoredServiceConstraints.MaxUrlLength)
                 .IsRequired();
 
             // Параметры мониторинга.

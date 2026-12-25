@@ -4,6 +4,7 @@ using System.Text;
 
 using Sentinel.Domain.Entities;
 using Xunit;
+using Sentinel.Domain.Constants;
 
 namespace Sentinel.UnitTests.Domain.Entities
 {
@@ -338,5 +339,206 @@ namespace Sentinel.UnitTests.Domain.Entities
             Assert.Equal(1, service.CheckIntervalSeconds);
             Assert.Equal(1, service.TimeoutSeconds);
         }
+
+        [Theory]
+        [InlineData(MonitoredServiceConstraints.MaxNameLength - 1)]
+        [InlineData(MonitoredServiceConstraints.MaxNameLength)]
+        public void Constructor_ValidNameLength_CreatesService(int length)
+        {
+            var name = new string('A', length);
+
+            var service = new MonitoredService(
+                name,
+                "https://example.com");
+
+            Assert.Equal(name, service.Name);
+        }
+
+        [Fact]
+        public void Constructor_NameExceedsMaxLength_ThrowsException()
+        {
+            var name = new string(
+                'A',
+                MonitoredServiceConstraints.MaxNameLength + 1);
+
+            var exception = Assert.Throws<ArgumentException>(() =>
+                new MonitoredService(name, "https://example.com"));
+
+            Assert.Equal("name", exception.ParamName);
+        }
+
+        [Theory]
+        [InlineData(MonitoredServiceConstraints.MaxDescriptionLength - 1)]
+        [InlineData(MonitoredServiceConstraints.MaxDescriptionLength)]
+        public void Constructor_ValidDescriptionLength_CreatesService(int length)
+        {
+            var description = new string('A', length);
+
+            var service = new MonitoredService(
+                "Sentinel API",
+                "https://example.com",
+                description);
+
+            Assert.Equal(description, service.Description);
+        }
+
+        [Fact]
+        public void Constructor_DescriptionExceedsMaxLength_ThrowsException()
+        {
+            var description = new string(
+                'A',
+                MonitoredServiceConstraints.MaxDescriptionLength + 1);
+
+            var exception = Assert.Throws<ArgumentException>(() =>
+                new MonitoredService(
+                    "Sentinel API",
+                    "https://example.com",
+                    description));
+
+            Assert.Equal("description", exception.ParamName);
+        }
+
+        [Theory]
+        [InlineData(MonitoredServiceConstraints.MaxUrlLength - 1)]
+        [InlineData(MonitoredServiceConstraints.MaxUrlLength)]
+        public void Constructor_ValidUrlLength_CreatesService(int length)
+        {
+            const string prefix = "https://example.com/";
+
+            var url = prefix + new string(
+                'a',
+                length - prefix.Length);
+
+            var service = new MonitoredService("Sentinel API", url);
+
+            Assert.Equal(url, service.Url);
+        }
+
+        [Fact]
+        public void Constructor_UrlExceedsMaxLength_ThrowsException()
+        {
+            const string prefix = "https://example.com/";
+
+            var url = prefix + new string(
+                'a',
+                MonitoredServiceConstraints.MaxUrlLength + 1 - prefix.Length);
+
+            var exception = Assert.Throws<ArgumentException>(() =>
+                new MonitoredService("Sentinel API", url));
+
+            Assert.Equal("url", exception.ParamName);
+        }
+
+        [Theory]
+        [InlineData("name")]
+        [InlineData("description")]
+        [InlineData("url")]
+        public void Update_ValueExceedsMaxLength_PreservesOriginalState(
+    string invalidProperty)
+        {
+            var service = new MonitoredService(
+                "Original API",
+                "https://example.com/original",
+                "Original description",
+                60,
+                10);
+
+            var originalId = service.Id;
+            var originalCreatedAt = service.CreatedAt;
+
+            var name = "Updated API";
+            var description = "Updated description";
+            var url = "https://example.com/updated";
+
+            // Подготавливаем невалидное значение выбранного параметра.
+            switch (invalidProperty)
+            {
+                case "name":
+                    name = new string(
+                        'A',
+                        MonitoredServiceConstraints.MaxNameLength + 1);
+                    break;
+
+                case "description":
+                    description = new string(
+                        'A',
+                        MonitoredServiceConstraints.MaxDescriptionLength + 1);
+                    break;
+
+                case "url":
+                    const string prefix = "https://example.com/";
+
+                    url = prefix + new string(
+                        'a',
+                        MonitoredServiceConstraints.MaxUrlLength
+                        + 1 - prefix.Length);
+                    break;
+            }
+
+            var exception = Assert.Throws<ArgumentException>(() =>
+                service.Update(name, url, description, 120, 20));
+
+            Assert.Equal(invalidProperty, exception.ParamName);
+
+            Assert.Equal(originalId, service.Id);
+            Assert.Equal("Original API", service.Name);
+            Assert.Equal("https://example.com/original", service.Url);
+            Assert.Equal("Original description", service.Description);
+            Assert.Equal(60, service.CheckIntervalSeconds);
+            Assert.Equal(10, service.TimeoutSeconds);
+            Assert.Equal(originalCreatedAt, service.CreatedAt);
+            Assert.True(service.IsEnabled);
+            Assert.Null(service.UpdatedAt);
+        }
+
+        [Fact]
+        public void Constructor_MaxLengthWithWhitespace_NormalizesInput()
+        {
+            var name = new string(
+                'A',
+                MonitoredServiceConstraints.MaxNameLength);
+
+            var description = new string(
+                'B',
+                MonitoredServiceConstraints.MaxDescriptionLength);
+
+            var service = new MonitoredService(
+                $"  {name}  ",
+                "https://example.com",
+                $"  {description}  ");
+
+            Assert.Equal(name, service.Name);
+            Assert.Equal(description, service.Description);
+
+            Assert.Equal(
+                MonitoredServiceConstraints.MaxNameLength,
+                service.Name.Length);
+
+            Assert.Equal(
+                MonitoredServiceConstraints.MaxDescriptionLength,
+                service.Description!.Length);
+        }
+
+        [Fact]
+        public void Constructor_UrlExceedsMaxLengthAfterNormalization_ThrowsException()
+        {
+            const string prefix = "https://example.com/";
+
+            var url = prefix + new string(
+                'a',
+                MonitoredServiceConstraints.MaxUrlLength
+                - prefix.Length - 2) + " b";
+
+            Assert.Equal(
+                MonitoredServiceConstraints.MaxUrlLength,
+                url.Length);
+
+            var exception = Assert.Throws<ArgumentException>(() =>
+                new MonitoredService("Sentinel API", url));
+
+            Assert.Equal("url", exception.ParamName);
+        }
+
+
     }
 }

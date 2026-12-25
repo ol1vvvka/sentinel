@@ -1,4 +1,6 @@
-﻿namespace Sentinel.Domain.Entities
+﻿using Sentinel.Domain.Constants;
+
+namespace Sentinel.Domain.Entities
 {
     public class MonitoredService
     {
@@ -24,7 +26,7 @@
             // Валидация и инициализация параметров сервиса.
             Name = ValidateName(name);
             Url = ValidateUrl(url);
-            Description = description?.Trim();
+            Description = ValidateDescription(description);
             CheckIntervalSeconds = ValidateCheckInterval(checkIntervalSeconds);
             TimeoutSeconds = ValidateTimeout(timeoutSeconds);
         }
@@ -56,7 +58,7 @@
         {
             var validatedName = ValidateName(name);
             var validatedUrl = ValidateUrl(url);
-            var validatedDescription = description?.Trim();
+            var validatedDescription = ValidateDescription(description);
             var validatedInterval = ValidateCheckInterval(checkIntervalSeconds);
             var validatedTimeout = ValidateTimeout(timeoutSeconds);
 
@@ -81,13 +83,33 @@
         private static string ValidateName(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
-            {
                 throw new ArgumentException(
                     "Название сервиса не может быть пустым.",
                     nameof(name));
+
+            var normalizedName = name.Trim();
+
+            if (normalizedName.Length > MonitoredServiceConstraints.MaxNameLength)
+                throw new ArgumentException(
+                    $"Название сервиса не может превышать {MonitoredServiceConstraints.MaxNameLength} символов.",
+                    nameof(name));
+
+            return normalizedName;
+        }
+
+        private static string? ValidateDescription(string? description)
+        {
+            var normalizedDescription = description?.Trim();
+
+            if (normalizedDescription is not null &&
+                normalizedDescription.Length > MonitoredServiceConstraints.MaxDescriptionLength)
+            {
+                throw new ArgumentException(
+                    $"Описание сервиса не может превышать {MonitoredServiceConstraints.MaxDescriptionLength} символов.",
+                    nameof(description));
             }
 
-            return name.Trim();
+            return normalizedDescription;
         }
 
         private static string ValidateUrl(string url)
@@ -101,7 +123,14 @@
                     nameof(url));
             }
 
-            return uri.AbsoluteUri;
+            var normalizedUrl = uri.AbsoluteUri;
+
+            if (normalizedUrl.Length > MonitoredServiceConstraints.MaxUrlLength)
+                throw new ArgumentException(
+                    $"URL сервиса не может превышать {MonitoredServiceConstraints.MaxUrlLength} символов.",
+                    nameof(url));
+
+            return normalizedUrl;
         }
 
         private static int ValidateCheckInterval(int checkIntervalSeconds)
