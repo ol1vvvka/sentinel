@@ -1,0 +1,105 @@
+name: Sentinel CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      # Получение исходного кода
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Установка .NET SDK согласно global.json
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Проверка окружения
+      - name: Verify environment
+        run: |
+          dotnet --info
+          docker version
+
+      # Восстановление NuGet-зависимостей
+      - name: Restore dependencies
+        run: dotnet restore Sentinel.slnx
+
+      # Сборка решения
+      - name: Build solution
+        run: dotnet build Sentinel.slnx --configuration Release --no-restore
+
+      # Модульное тестирование
+      - name: Run unit tests
+        run: |
+          dotnet test Sentinel.UnitTests/Sentinel.UnitTests.csproj \
+            --configuration Release \
+            --no-build \
+            --no-restore \
+            --logger "trx;LogFileName=unit-tests.trx" \
+            --collect "XPlat Code Coverage" \
+            --results-directory TestResults/Unit
+
+      # Интеграционное тестирование с PostgreSQL
+      - name: Run integration tests
+        run: |
+          dotnet test IntegrationTests/Sentinel.IntegrationTests.csproj \
+            --configuration Release \
+            --no-build \
+            --no-restore \
+            --logger "trx;LogFileName=integration-tests.trx" \
+            --collect "XPlat Code Coverage" \
+            --results-directory TestResults/Integration
+
+      # Сохранение результатов тестирования
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Проверка зависимостей на уязвимости
+      - name: Audit NuGet dependencies
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet list Sentinel.slnx package \
+            --vulnerable \
+            --include-transitive 2>&1 | tee vulnerability-report.txt
+
+          if grep -Eq '^[[:space:]]*>.*[[:space:]](Low|Moderate|High|Critical)[[:space:]]' vulnerability-report.txt; then
+            echo "::error::Vulnerable NuGet packages detected"
+            exit 1
+          fi
+
+      # Сохранение отчёта безопасности
+      - name: Upload security report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: vulnerability-report.txt
+          retention-days: 30
+          if-no-files-found: warn
