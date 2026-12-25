@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using Sentinel.Domain.Exceptions;
 
 using Sentinel.Domain.Entities;
 using Xunit;
@@ -36,7 +37,7 @@ namespace Sentinel.UnitTests.Domain.Entities
         {
             var url = "https://example.com/";
 
-            var exception = Assert.Throws<ArgumentException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService(name!, url));
 
             Assert.Equal("name", exception.ParamName);
@@ -53,7 +54,7 @@ namespace Sentinel.UnitTests.Domain.Entities
         {
             var name = "Test API";
 
-            var exception = Assert.Throws<ArgumentException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService(name, url!));
 
             Assert.Equal("url", exception.ParamName);
@@ -69,7 +70,7 @@ namespace Sentinel.UnitTests.Domain.Entities
             var name = "Test API";
             var url = "https://example.com/";
 
-            var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService(
                     name,
                     url,
@@ -88,7 +89,7 @@ namespace Sentinel.UnitTests.Domain.Entities
             var name = "Test API";
             var url = "https://example.com/";
 
-            var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService(
                     name,
                     url,
@@ -241,7 +242,7 @@ namespace Sentinel.UnitTests.Domain.Entities
             var originalCreatedAt = service.CreatedAt;
             var originalIsEnabled = service.IsEnabled;
 
-            var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 service.Update(
                     "Updated API",
                     "https://updated.example.com/",
@@ -361,7 +362,7 @@ namespace Sentinel.UnitTests.Domain.Entities
                 'A',
                 MonitoredServiceConstraints.MaxNameLength + 1);
 
-            var exception = Assert.Throws<ArgumentException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService(name, "https://example.com"));
 
             Assert.Equal("name", exception.ParamName);
@@ -389,7 +390,7 @@ namespace Sentinel.UnitTests.Domain.Entities
                 'A',
                 MonitoredServiceConstraints.MaxDescriptionLength + 1);
 
-            var exception = Assert.Throws<ArgumentException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService(
                     "Sentinel API",
                     "https://example.com",
@@ -423,7 +424,7 @@ namespace Sentinel.UnitTests.Domain.Entities
                 'a',
                 MonitoredServiceConstraints.MaxUrlLength + 1 - prefix.Length);
 
-            var exception = Assert.Throws<ArgumentException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService("Sentinel API", url));
 
             Assert.Equal("url", exception.ParamName);
@@ -475,7 +476,7 @@ namespace Sentinel.UnitTests.Domain.Entities
                     break;
             }
 
-            var exception = Assert.Throws<ArgumentException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 service.Update(name, url, description, 120, 20));
 
             Assert.Equal(invalidProperty, exception.ParamName);
@@ -533,7 +534,7 @@ namespace Sentinel.UnitTests.Domain.Entities
                 MonitoredServiceConstraints.MaxUrlLength,
                 url.Length);
 
-            var exception = Assert.Throws<ArgumentException>(() =>
+            var exception = Assert.Throws<DomainValidationException>(() =>
                 new MonitoredService("Sentinel API", url));
 
             Assert.Equal("url", exception.ParamName);

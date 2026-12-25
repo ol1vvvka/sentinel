@@ -1,0 +1,35 @@
+info:
+  name: 13 - Create Invalid Interval
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/services"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Invalid Interval Service",
+        "url": "https://api.github.com",
+        "description": null,
+        "checkIntervalSeconds": 0,
+        "timeoutSeconds": 10
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+
+    - expression: res.body.errors.checkIntervalSeconds
+      operator: isArray
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

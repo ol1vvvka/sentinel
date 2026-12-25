@@ -1,0 +1,35 @@
+info:
+  name: 19 - Update Invalid Service
+  type: http
+  seq: 18
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/services/{{serviceId}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Modified GitHub API",
+        "url": "https://api.github.com",
+        "description": "Это описание не должно сохраниться",
+        "checkIntervalSeconds": 120,
+        "timeoutSeconds": 0
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+
+    - expression: res.body.errors.timeoutSeconds
+      operator: isArray
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,29 @@
+info:
+  name: 18 - Invalid Status Filter
+  type: http
+  seq: 17
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/services?isEnabled=abc"
+  params:
+    - name: isEnabled
+      value: abc
+      type: query
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+
+    - expression: res.body.errors.isEnabled
+      operator: isArray
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

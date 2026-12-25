@@ -1,0 +1,50 @@
+info:
+  name: 07 - Update Service
+  type: http
+  seq: 7
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/services/{{serviceId}}"
+  body:
+    type: json
+    data: |-
+      {
+          "name": "GitHub API Updated",
+          "url": "https://api.github.com",
+          "description": "Обновлённые параметры мониторинга",
+          "checkIntervalSeconds": 120,
+          "timeoutSeconds": 15
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.body.checkIntervalSeconds
+      operator: eq
+      value: "120"
+    - expression: res.body.description
+      operator: eq
+      value: "Обновлённые параметры мониторинга"
+    - expression: res.body.isEnabled
+      operator: eq
+      value: "true"
+    - expression: res.body.name
+      operator: eq
+      value: "GitHub API Updated"
+    - expression: res.body.timeoutSeconds
+      operator: eq
+      value: "15"
+    - expression: res.body.url
+      operator: eq
+      value: "https://api.github.com/"
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,36 @@
+info:
+  name: 23 - Verify Cleanup
+  type: http
+  seq: 26
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/services"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body
+      operator: isArray
+  scripts:
+    - type: tests
+      code: |-
+        // Проверяем отсутствие тестового сервиса после удаления.
+        // Остальные зарегистрированные сервисы не влияют на результат.
+        test("Deleted service is absent from the service list", function () {
+            const services = res.getBody();
+            const serviceId = bru.getVar("serviceId");
+
+            expect(serviceId).to.be.a("string").and.not.be.empty;
+            expect(services.some(service => service.id === serviceId)).to.equal(false);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
