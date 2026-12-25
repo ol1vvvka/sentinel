@@ -1,14 +1,23 @@
+using Sentinel.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// Получение строки подключения к PostgreSQL.
+var connectionString =
+    builder.Configuration.GetConnectionString("SentinelDb")
+    ?? throw new InvalidOperationException(
+        "Строка подключения SentinelDb не настроена.");
 
+// Регистрация инфраструктурного слоя.
+builder.Services.AddInfrastructure(connectionString);
+
+// Регистрация компонентов Web API.
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Настройка HTTP-конвейера.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -18,6 +27,7 @@ app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
+// Регистрация маршрутов API-контроллеров.
 app.MapControllers();
 
 app.Run();
