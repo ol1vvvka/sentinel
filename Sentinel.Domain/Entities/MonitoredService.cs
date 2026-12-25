@@ -1,4 +1,5 @@
 ﻿using Sentinel.Domain.Constants;
+using Sentinel.Domain.Exceptions;
 
 namespace Sentinel.Domain.Entities
 {
@@ -83,14 +84,14 @@ namespace Sentinel.Domain.Entities
         private static string ValidateName(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
-                throw new ArgumentException(
+                throw new DomainValidationException(
                     "Название сервиса не может быть пустым.",
                     nameof(name));
 
             var normalizedName = name.Trim();
 
             if (normalizedName.Length > MonitoredServiceConstraints.MaxNameLength)
-                throw new ArgumentException(
+                throw new DomainValidationException(
                     $"Название сервиса не может превышать {MonitoredServiceConstraints.MaxNameLength} символов.",
                     nameof(name));
 
@@ -103,11 +104,9 @@ namespace Sentinel.Domain.Entities
 
             if (normalizedDescription is not null &&
                 normalizedDescription.Length > MonitoredServiceConstraints.MaxDescriptionLength)
-            {
-                throw new ArgumentException(
+                throw new DomainValidationException(
                     $"Описание сервиса не может превышать {MonitoredServiceConstraints.MaxDescriptionLength} символов.",
                     nameof(description));
-            }
 
             return normalizedDescription;
         }
@@ -117,16 +116,14 @@ namespace Sentinel.Domain.Entities
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
                 (uri.Scheme != Uri.UriSchemeHttp &&
                  uri.Scheme != Uri.UriSchemeHttps))
-            {
-                throw new ArgumentException(
+                throw new DomainValidationException(
                     "Необходимо указать корректный HTTP или HTTPS URL.",
                     nameof(url));
-            }
 
             var normalizedUrl = uri.AbsoluteUri;
 
             if (normalizedUrl.Length > MonitoredServiceConstraints.MaxUrlLength)
-                throw new ArgumentException(
+                throw new DomainValidationException(
                     $"URL сервиса не может превышать {MonitoredServiceConstraints.MaxUrlLength} символов.",
                     nameof(url));
 
@@ -136,12 +133,9 @@ namespace Sentinel.Domain.Entities
         private static int ValidateCheckInterval(int checkIntervalSeconds)
         {
             if (checkIntervalSeconds <= 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(checkIntervalSeconds),
-                    checkIntervalSeconds,
-                    "Интервал проверки должен быть больше нуля.");
-            }
+                throw new DomainValidationException(
+                    "Интервал проверки должен быть больше нуля.",
+                    nameof(checkIntervalSeconds));
 
             return checkIntervalSeconds;
         }
@@ -149,12 +143,9 @@ namespace Sentinel.Domain.Entities
         private static int ValidateTimeout(int timeoutSeconds)
         {
             if (timeoutSeconds <= 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(timeoutSeconds),
-                    timeoutSeconds,
-                    "Таймаут должен быть больше нуля.");
-            }
+                throw new DomainValidationException(
+                    "Таймаут должен быть больше нуля.",
+                    nameof(timeoutSeconds));
 
             return timeoutSeconds;
         }

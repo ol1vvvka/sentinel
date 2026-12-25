@@ -1,6 +1,7 @@
 ﻿using Sentinel.Application.DTOs.MonitoredServices;
 using Sentinel.Application.Mappings;
 using Sentinel.Domain.Entities;
+using Sentinel.Domain.Exceptions;
 using Xunit;
 
 namespace Sentinel.UnitTests.Application.Mappings
@@ -90,7 +91,7 @@ namespace Sentinel.UnitTests.Application.Mappings
                 "",
                 "https://example.com");
 
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<DomainValidationException>(
                 () => dto.ToEntity());
 
             Assert.Equal("name", exception.ParamName);
@@ -153,7 +154,7 @@ namespace Sentinel.UnitTests.Application.Mappings
                 120,
                 20);
 
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<DomainValidationException>(
                 () => dto.ApplyTo(service));
 
             Assert.Equal("url", exception.ParamName);
