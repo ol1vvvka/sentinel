@@ -1,0 +1,46 @@
+info:
+  name: 06 - Filter By Status
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/services?isEnabled=true"
+  params:
+    - name: isEnabled
+      value: "true"
+      type: query
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body
+      operator: isArray
+  scripts:
+    - type: tests
+      code: |-
+        // Проверяем наличие созданного сервиса среди активных.
+        test("Filter returns the created active service", function () {
+            const services = res.getBody();
+            const serviceId = bru.getVar("serviceId");
+
+            expect(serviceId).to.be.a("string").and.not.be.empty;
+            expect(services.some(service => service.id === serviceId)).to.equal(true);
+        });
+
+        // Фильтр не должен возвращать отключённые сервисы.
+        test("All returned services are enabled", function () {
+            const services = res.getBody();
+
+            expect(services.every(service => service.isEnabled === true)).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

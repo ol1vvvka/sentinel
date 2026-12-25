@@ -1,0 +1,69 @@
+info:
+  name: 19.1 - Verify Unchanged Service
+  type: http
+  seq: 19
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/services/{{serviceId}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.checkIntervalSeconds
+      operator: eq
+      value: "120"
+    - expression: res.body.description
+      operator: eq
+      value: "Обновлённые параметры мониторинга"
+    - expression: res.body.isEnabled
+      operator: eq
+      value: "true"
+    - expression: res.body.name
+      operator: eq
+      value: "GitHub API Updated"
+    - expression: res.body.timeoutSeconds
+      operator: eq
+      value: "15"
+    - expression: res.body.url
+      operator: eq
+      value: "https://api.github.com/"
+  scripts:
+    - type: tests
+      code: |-
+        // Невалидное обновление не должно изменять состояние сущности.
+        test("Invalid update preserves service state", function () {
+            const snapshot = bru.getVar("serviceSnapshot");
+
+            expect(snapshot).to.be.a("string").and.not.be.empty;
+
+            const expected = JSON.parse(snapshot);
+            const actual = res.getBody();
+
+            // PostgreSQL хранит временные метки с точностью до микросекунд,
+            // поэтому учитываем разницу точности между .NET и PostgreSQL.
+            const normalizeTimestamp = value =>
+                value == null
+                    ? value
+                    : value.replace(/(\.\d{6})\d+/, "$1")
+                           .replace(/(\.\d*?[1-9])0+(?=[+-]|Z$)/, "$1")
+                           .replace(/\.0+(?=[+-]|Z$)/, "");
+
+            expected.createdAt = normalizeTimestamp(expected.createdAt);
+            expected.updatedAt = normalizeTimestamp(expected.updatedAt);
+
+            actual.createdAt = normalizeTimestamp(actual.createdAt);
+            actual.updatedAt = normalizeTimestamp(actual.updatedAt);
+
+            expect(actual).to.deep.equal(expected);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

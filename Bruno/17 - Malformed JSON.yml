@@ -1,0 +1,31 @@
+info:
+  name: 17 - Malformed JSON
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/services"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Invalid JSON Service"
+        "url": "https://api.github.com"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: 'res.body.errors["$"]'
+      operator: isArray
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

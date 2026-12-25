@@ -1,0 +1,35 @@
+info:
+  name: 12 - Create Invalid URL
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/services"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Invalid URL Service",
+        "url": "ftp://example.com",
+        "description": null,
+        "checkIntervalSeconds": 60,
+        "timeoutSeconds": 10
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+
+    - expression: res.body.errors.url
+      operator: isArray
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

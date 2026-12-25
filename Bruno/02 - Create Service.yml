@@ -1,0 +1,53 @@
+info:
+  name: 02 - Create Service
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/services"
+  body:
+    type: json
+    data: |-
+      {
+          "name": "GitHub API",
+          "url": "https://api.github.com",
+          "description": "Тестовый сервис мониторинга",
+          "checkIntervalSeconds": 60,
+          "timeoutSeconds": 10
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+            bru.setVar("serviceId", res.getBody().id);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+    - expression: res.body.name
+      operator: eq
+      value: GitHub API
+    - expression: res.body.url
+      operator: eq
+      value: https://api.github.com/
+    - expression: res.body.checkIntervalSeconds
+      operator: eq
+      value: "60"
+    - expression: res.body.timeoutSeconds
+      operator: eq
+      value: "10"
+    - expression: res.body.isEnabled
+      operator: eq
+      value: "true"
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

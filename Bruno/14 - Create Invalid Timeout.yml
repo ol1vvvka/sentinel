@@ -1,0 +1,35 @@
+info:
+  name: 14 - Create Invalid Timeout
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/services"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Invalid Timeout Service",
+        "url": "https://api.github.com",
+        "description": null,
+        "checkIntervalSeconds": 60,
+        "timeoutSeconds": 0
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+
+    - expression: res.body.errors.timeoutSeconds
+      operator: isArray
+
+settings:
+  encodeUrl: true
+  timeout: 10000
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
