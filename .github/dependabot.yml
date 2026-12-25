@@ -1,0 +1,51 @@
+version: 2
+
+updates:
+  - package-ecosystem: "nuget"
+    directories:
+      - "/Sentinel.Api"
+      - "/Sentinel.Application"
+      - "/Sentinel.Domain"
+      - "/Sentinel.Infrastructure"
+      - "/Sentinel.Dashboard"
+      - "/Sentinel.UnitTests"
+      - "/IntegrationTests"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Yekaterinburg"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      nuget-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Yekaterinburg"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "build(docker)"
+    ignore:
+      - dependency-name: "postgres"
+        update-types:
+          - "version-update:semver-major"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Yekaterinburg"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci(deps)"
