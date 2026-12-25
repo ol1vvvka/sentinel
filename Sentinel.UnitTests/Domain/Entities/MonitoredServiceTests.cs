@@ -450,7 +450,7 @@ namespace Sentinel.UnitTests.Domain.Entities
             var description = "Updated description";
             var url = "https://example.com/updated";
 
-            // Подготавливаем невалидное значение выбранного параметра.
+            // подготавливаем невалидное значение выбранного параметра.
             switch (invalidProperty)
             {
                 case "name":
