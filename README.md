@@ -2,49 +2,90 @@
 
 Система мониторинга доступности веб-сервисов и инфраструктурных компонентов. Проект разрабатывается в рамках VK Education с перспективой корпоративного применения.
 
-> **Статус на 24.12.2026:** Sprint 0 — подготовка инфраструктуры. Архитектурный фундамент создан, PostgreSQL успешно запущен. Бизнес-функциональность ещё не реализована.
+> **Статус на 25.12.2026:** Sprint 1 — Service Management. Реализованы доменная модель, прикладной слой, хранение данных в PostgreSQL, репозиторий и REST API управления контролируемыми сервисами. Локальные регрессионные и функциональные тесты успешно пройдены. Подготавливается Pull Request задачи #17. Интеграционное тестирование REST API средствами xUnit запланировано в задаче #18.
 
-[Репозиторий проекта](https://github.com/ol1vvvka/sentinel_dashboard)
+[Репозиторий проекта](https://github.com/ol1vvvka/sentinel)
+
+## Текущее состояние
+
+| Компонент | Статус |
+|---|---|
+| Sprint 0 — Project Setup | Завершён |
+| Sprint 1 — Service Management | В процессе завершения |
+| Domain Model | Реализовано |
+| Application Layer | Реализовано |
+| Persistence Layer | Реализовано |
+| REST API | Реализовано, локально протестировано |
+| PostgreSQL | Настроено |
+| Monitoring Engine | Запланировано |
+| Dashboard | Создан каркас |
+| CI | Настроено |
+| CD | Запланировано |
+
+### Результаты последнего локального тестирования
+
+| Категория | Результат |
+|---|---:|
+| Сборка проектов | 7/7 |
+| Тесты xUnit | 125/125 |
+| Функциональные сценарии Bruno | 26/26 |
+| Проваленные тесты | 0 |
+| Пропущенные тесты xUnit | 0 |
+| Время сборки | 6,5 с |
+| Длительность тестов xUnit | 9,7 с |
+
+Результаты зафиксированы 25.12.2026. Время выполнения зависит от аппаратной конфигурации и состояния окружения.
+
+Успешное прохождение всех сценариев не означает полного покрытия исходного кода или отсутствия дефектов.
 
 ## Технологический стек
 
 | Компонент | Технология | Статус |
 |---|---|---|
-| Язык и платформа | C# 14 / .NET 10 LTS | Настроено |
-| SDK | 10.0.405, `latestPatch` | Зафиксировано |
-| Backend | ASP.NET Core Web API, Controllers | Каркас создан |
-| Frontend | Blazor Interactive Server | Каркас создан |
-| База данных | PostgreSQL 18.7 | Запуск проверен |
+| Язык и платформа | C# 14 / .NET 10 LTS | Используется |
+| SDK | 10.0.405, latestPatch | Зафиксировано |
+| Backend | ASP.NET Core Web API, Controllers | Реализовано |
+| Frontend | Blazor Interactive Server | Каркас |
+| База данных | PostgreSQL 18.7 | Используется |
 | Контейнеризация | Docker, Docker Compose, WSL 2 | Настроено |
-| API | REST / JSON, OpenAPI | OpenAPI подключён, REST-контракты запланированы |
-| ORM | EF Core 10, Npgsql | Запланировано |
+| API | REST / JSON, OpenAPI | Реализовано |
+| ORM | EF Core 10, Npgsql | Используется |
+| Dependency Injection | Microsoft.Extensions.DependencyInjection | Используется |
 | Мониторинг | BackgroundService, IHttpClientFactory | Запланировано |
-| Тестирование | xUnit, Coverlet | Подключено |
-| Интеграционные тесты | Testcontainers | Запланировано |
+| Модульные тесты | xUnit, NSubstitute | Используется |
+| Покрытие кода | Coverlet | Используется |
+| Интеграционные тесты | Testcontainers | Используется |
+| Функциональное тестирование API | Bruno | Используется |
 | Контроль версий | Git, GitHub | Настроено |
-| CI/CD | GitHub Actions | Запланировано |
+| CI | GitHub Actions | Настроено |
+| Контроль зависимостей | Dependabot | Настроено |
 
 ## Архитектура
 
-Clean Architecture, модульный монолит серверной части с отдельным веб-интерфейсом. Domain не зависит от инфраструктуры. API является точкой композиции зависимостей (Composition Root).
+Clean Architecture, модульный монолит серверной части с отдельным веб-интерфейсом.
 
-### Целевая логическая схема
+Бизнес-логика изолирована от инфраструктуры и транспортного уровня. API является точкой композиции зависимостей (Composition Root).
+
+### Логическая схема
 
 ```mermaid
 flowchart TD
     U[Пользователь / браузер] -->|HTTPS / SignalR| UI[Sentinel.Dashboard]
     UI -. REST / JSON .-> API[Sentinel.Api]
-    API -. Прикладные сценарии .-> APP[Sentinel.Application]
-    APP -. Бизнес-правила .-> D[Sentinel.Domain]
-    APP -. Контракты через DI .-> INF[Sentinel.Infrastructure]
-    INF -. EF Core / Npgsql .-> DB[(PostgreSQL 18.7)]
+    BR[Bruno] -->|HTTPS / REST| API
+    API --> APP[Sentinel.Application]
+    APP --> D[Sentinel.Domain]
+    APP --> R[Контракты репозиториев]
+    INF[Sentinel.Infrastructure] --> R
+    INF --> D
+    INF -->|EF Core / Npgsql| DB[(PostgreSQL 18.7)]
     DB --- V[(Docker Named Volume)]
     INF -. Сетевые проверки .-> EXT[Контролируемые сервисы]
 ```
 
-Пунктир обозначает запланированные взаимодействия, а не реализованные вызовы. Схема отражает поток выполнения, а не направление ссылок между сборками.
+Пунктир обозначает запланированные взаимодействия. Схема отражает логические связи компонентов, а не исключительно направление ссылок между сборками.
 
-### Фактические межпроектные зависимости
+### Межпроектные зависимости
 
 ```mermaid
 flowchart TD
@@ -60,33 +101,58 @@ flowchart TD
     UI[Sentinel.Dashboard]
 ```
 
-Стрелка означает `ProjectReference` от зависимого проекта к зависимости. Всего семь проектов и девять прямых ссылок; циклических зависимостей нет. Dashboard не имеет межпроектных ссылок.
+Стрелка обозначает ProjectReference от зависимого проекта к зависимости.
 
-| Проект | Ответственность (целевая) | ProjectReference |
-|---|---|---|
-| Domain | Сущности, бизнес-правила, доменные исключения | Нет |
-| Application | Use cases, интерфейсы репозиториев и внешних сервисов | Domain |
-| Infrastructure | Хранение данных, миграции, сетевые проверки, интеграции | Application, Domain |
-| Api | Контроллеры, DI, middleware, OpenAPI | Application, Infrastructure |
-| Dashboard | Список сервисов, графики, история, отчёты | Нет |
-| UnitTests | Модульные тесты | Domain, Application |
-| IntegrationTests | Интеграционные тесты | Api, Infrastructure |
+Всего семь проектов и девять прямых межпроектных ссылок. Циклических зависимостей нет. Dashboard не имеет межпроектных ссылок и будет взаимодействовать с серверной частью через HTTP API.
+
+| Проект | Ответственность |
+|---|---|
+| Domain | Сущности, бизнес-правила, ограничения, доменные исключения |
+| Application | Прикладные сценарии, DTO, маппинг, контракты репозиториев |
+| Infrastructure | Хранение данных, миграции, реализация репозиториев |
+| Api | REST-контроллеры, DI, middleware, обработка исключений, OpenAPI |
+| Dashboard | Пользовательский интерфейс, графики, история, отчёты |
+| UnitTests | Модульные тесты доменного и прикладного слоёв |
+| IntegrationTests | Интеграционные тесты инфраструктуры и API |
 
 ### Структура репозитория
 
 ```text
 Sentinel/
+├── .github/
+│   ├── workflows/
+│   │   └── ci.yml
+│   └── dependabot.yml
+├── Bruno/
+│   ├── opencollection.yml
+│   ├── local.json
+│   └── *.yml
 ├── Sentinel.Domain/
+│   ├── Constants/
+│   ├── Entities/
+│   └── Exceptions/
 ├── Sentinel.Application/
+│   ├── DTOs/
+│   ├── Interfaces/
+│   ├── Mappings/
+│   ├── Services/
+│   └── DependencyInjection.cs
 ├── Sentinel.Infrastructure/
+│   ├── Persistence/
+│   │   ├── Configurations/
+│   │   ├── Migrations/
+│   │   └── Repositories/
+│   └── DependencyInjection.cs
 ├── Sentinel.Api/
+│   ├── Controllers/
+│   ├── Exceptions/
+│   └── Program.cs
 ├── Sentinel.Dashboard/
 ├── Sentinel.UnitTests/
 ├── IntegrationTests/
 │   └── Sentinel.IntegrationTests.csproj
 ├── Sentinel.slnx
 ├── compose.yaml
-├── .env                 # локальный файл, не хранится в Git
 ├── .env.example
 ├── .gitignore
 ├── global.json
@@ -94,30 +160,224 @@ Sentinel/
 └── CHANGELOG.md
 ```
 
+Локальный файл `.env` не хранится в Git. В структуре показаны основные компоненты, а не полный перечень файлов.
+
+## Доменная модель
+
+### MonitoredService
+
+Сущность контролируемого сервиса инкапсулирует состояние и правила его изменения.
+
+| Свойство | Тип | Назначение |
+|---|---|---|
+| Id | Guid | Уникальный идентификатор |
+| Name | string | Название сервиса |
+| Description | string? | Описание |
+| Url | string | Адрес сервиса |
+| CheckIntervalSeconds | int | Интервал проверки |
+| TimeoutSeconds | int | Таймаут проверки |
+| IsEnabled | bool | Признак активности |
+| CreatedAt | DateTimeOffset | Дата создания |
+| UpdatedAt | DateTimeOffset? | Дата последнего изменения |
+
+### Бизнес-правила
+
+- Название обязательно, максимальная длина — 200 символов.
+- Описание необязательно, максимальная длина — 2000 символов.
+- URL должен быть абсолютным HTTP- или HTTPS-адресом.
+- Максимальная длина нормализованного URL — 2048 символов.
+- Интервал проверки и таймаут должны быть положительными.
+- Интервал проверки по умолчанию — 60 секунд.
+- Таймаут по умолчанию — 10 секунд.
+- Новый сервис активен по умолчанию.
+- Обновление выполняется только после успешной валидации всех переданных значений.
+- Повторное включение, отключение или обновление без изменения данных не изменяет состояние сущности.
+- Временные метки формируются в UTC.
+
+Нарушение бизнес-правил приводит к DomainValidationException.
+
+## Прикладной слой
+
+Application Layer реализует сценарии управления контролируемыми сервисами:
+
+- Создание сервиса.
+- Получение списка сервисов.
+- Получение сервиса по идентификатору.
+- Поиск по названию и URL.
+- Фильтрация по признаку активности.
+- Обновление.
+- Удаление.
+- Включение и отключение.
+
+Для передачи данных используются отдельные DTO:
+
+| DTO | Назначение |
+|---|---|
+| MonitoredServiceDto | Представление сервиса |
+| CreateMonitoredServiceDto | Создание сервиса |
+| UpdateMonitoredServiceDto | Обновление сервиса |
+
+Маппинг реализован явно, без AutoMapper. Прикладной слой не зависит от HTTP, EF Core или конкретной СУБД.
+
+## Хранение данных
+
+Используются EF Core и провайдер Npgsql для PostgreSQL.
+
+### Фактическая модель данных
+
+```mermaid
+erDiagram
+    MONITORED_SERVICES {
+        uuid id PK
+        varchar name
+        varchar description
+        varchar url
+        int check_interval_seconds
+        int timeout_seconds
+        bool is_enabled
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+### Таблица monitored_services
+
+| Столбец | Тип PostgreSQL | Ограничения |
+|---|---|---|
+| id | uuid | PRIMARY KEY |
+| name | varchar(200) | NOT NULL |
+| description | varchar(2000) | NULL |
+| url | varchar(2048) | NOT NULL |
+| check_interval_seconds | integer | NOT NULL, больше 0 |
+| timeout_seconds | integer | NOT NULL, больше 0 |
+| is_enabled | boolean | NOT NULL |
+| created_at | timestamptz | NOT NULL |
+| updated_at | timestamptz | NULL |
+
+Ограничения длины согласованы с доменной моделью.
+
+Миграции хранятся в `Sentinel.Infrastructure/Persistence/Migrations`.
+
+### Репозиторий
+
+MonitoredServiceRepository обеспечивает:
+
+- Асинхронный доступ к данным.
+- Поддержку CancellationToken.
+- Регистронезависимый поиск через PostgreSQL ILIKE.
+- Экранирование специальных символов LIKE.
+- Фильтрацию по активности.
+- Детерминированную сортировку по имени и идентификатору.
+- Использование AsNoTracking для операций чтения списков.
+- Явное сохранение изменений.
+
+Пагинация, дополнительные индексы и оптимистическая конкурентность пока не реализованы.
+
+## REST API
+
+Локальный HTTPS-адрес:
+
+`https://localhost:7201`
+
+Документация OpenAPI в окружении Development:
+
+`https://localhost:7201/openapi/v1.json`
+
+### Эндпоинты
+
+| Метод | Маршрут | Назначение | Успешный статус |
+|---|---|---|---:|
+| GET | /api/services | Список, поиск и фильтрация | 200 |
+| GET | /api/services/{id} | Получение сервиса | 200 |
+| POST | /api/services | Создание | 201 |
+| PUT | /api/services/{id} | Обновление | 200 |
+| DELETE | /api/services/{id} | Удаление | 204 |
+| PATCH | /api/services/{id}/enable | Включение | 200 |
+| PATCH | /api/services/{id}/disable | Отключение | 200 |
+
+### Поиск и фильтрация
+
+Поддерживаемые query-параметры:
+
+| Параметр | Тип | Назначение |
+|---|---|---|
+| searchTerm | string? | Поиск по имени и URL |
+| isEnabled | bool? | Фильтрация по активности |
+
+Примеры:
+
+```http
+GET /api/services
+GET /api/services?searchTerm=github
+GET /api/services?isEnabled=true
+GET /api/services?searchTerm=github&isEnabled=false
+```
+
+### Создание сервиса
+
+```http
+POST /api/services
+Content-Type: application/json
+```
+
+```json
+{
+  "name": "GitHub API",
+  "description": "Сервис для мониторинга",
+  "url": "https://api.github.com",
+  "checkIntervalSeconds": 60,
+  "timeoutSeconds": 10
+}
+```
+
+При успешном создании возвращается HTTP 201 Created, представление созданного сервиса и заголовок Location.
+
+### Обработка ошибок
+
+Используется глобальный обработчик исключений на основе IExceptionHandler.
+
+| HTTP-статус | Назначение |
+|---|---|
+| 400 Bad Request | Ошибки валидации и некорректные входные данные |
+| 404 Not Found | Отсутствующий ресурс или неподходящий маршрут |
+| 500 Internal Server Error | Необработанная серверная ошибка |
+
+Ошибки возвращаются в формате ProblemDetails или ValidationProblemDetails.
+
+Доменные ошибки валидации преобразуются в HTTP 400. Необработанные исключения журналируются без передачи клиенту внутренних подробностей и стека вызовов.
+
+Ответы содержат идентификатор трассировки для диагностики.
+
+Обработка HTTP 500 реализована, но отдельный автоматизированный сценарий её проверки пока отсутствует.
+
 ## Зависимости NuGet
 
-Последний проверенный вывод `dotnet list package`:
+Актуальные версии по результатам проверки от 25.12.2026.
 
-| Пакет | Версия | Проекты |
+| Пакет | Версия | Проект |
 |---|---|---|
 | Microsoft.AspNetCore.OpenApi | 10.0.16 | Api |
-| Microsoft.AspNetCore.App.Internal.Assets | 10.0.16 | Dashboard (неявная зависимость) |
+| Microsoft.EntityFrameworkCore.Design | 10.0.16 | Api |
+| Microsoft.EntityFrameworkCore.Relational | 10.0.16 | Infrastructure |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | Infrastructure |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | Application |
+| Microsoft.AspNetCore.App.Internal.Assets | 10.0.16 | Dashboard, неявная |
 | Microsoft.NET.Test.Sdk | 17.14.1 | UnitTests, IntegrationTests |
 | xunit | 2.9.3 | UnitTests, IntegrationTests |
 | xunit.runner.visualstudio | 3.1.4 | UnitTests, IntegrationTests |
 | coverlet.collector | 6.0.4 | UnitTests, IntegrationTests |
+| NSubstitute | 6.2.0 | UnitTests |
+| Testcontainers.PostgreSql | 4.17.0 | IntegrationTests |
 
-Domain, Application и Infrastructure пока не имеют дополнительных NuGet-пакетов.
+Domain не содержит дополнительных NuGet-зависимостей.
+
+Таблица не включает полный перечень транзитивных зависимостей.
 
 ### Планируемые зависимости
 
 | Пакет / технология | Назначение |
 |---|---|
-| Microsoft.EntityFrameworkCore | ORM |
-| Npgsql.EntityFrameworkCore.PostgreSQL | Провайдер PostgreSQL |
-| Microsoft.EntityFrameworkCore.Design | Миграции |
-| Microsoft.AspNetCore.Mvc.Testing | Тестирование API |
-| Testcontainers.PostgreSql | Изолированная тестовая СУБД |
+| Microsoft.AspNetCore.Mvc.Testing | Интеграционное тестирование API |
 | Serilog | Структурированное логирование |
 | OpenTelemetry | Метрики и трассировка |
 | ASP.NET Core Identity | Пользователи и роли |
@@ -131,16 +391,19 @@ Domain, Application и Infrastructure пока не имеют дополнит�
 ```mermaid
 flowchart TD
     subgraph HOST[Windows — Host]
-        VS[Visual Studio / API / Dashboard]
+        API[Sentinel.Api]
+        UI[Sentinel.Dashboard]
         DC[DBeaver]
         BR[Bruno]
         P[127.0.0.1:5432]
-        DC -. Подключение предстоит проверить .-> P
-        VS -. Будущее подключение API .-> P
+        BR -->|HTTPS| API
+        API --> P
+        DC --> P
+        UI -. HTTP API .-> API
     end
     subgraph DOCKER[Docker Desktop / WSL 2]
-        subgraph NET[sentinel_sentinel_network — bridge]
-            PG[PostgreSQL 18.7 / sentinel-postgres]
+        subgraph NET[sentinel_sentinel_network]
+            PG[PostgreSQL 18.7]
         end
         VOL[(sentinel_postgres_data)]
         PG --- VOL
@@ -150,50 +413,66 @@ flowchart TD
 
 | Параметр | Значение |
 |---|---|
-| Image | `postgres:18.7` |
-| Container | `sentinel-postgres` |
-| Database | `sentinel` |
-| Administrator | `sentinel` |
-| Host / port | `127.0.0.1:5432` |
-| Network | `sentinel_sentinel_network` |
-| Volume | `sentinel_postgres_data` |
-| Mount point | `/var/lib/postgresql` |
-| PGDATA | `/var/lib/postgresql/18/docker` |
-| Restart policy | `unless-stopped` |
-| Timezone | `Etc/UTC` |
+| Image | postgres:18.7 |
+| Container | sentinel-postgres |
+| Database | sentinel |
+| Administrator | sentinel |
+| Host / port | 127.0.0.1:5432 |
+| Network | sentinel_sentinel_network |
+| Volume | sentinel_postgres_data |
+| Mount point | /var/lib/postgresql |
+| PGDATA | /var/lib/postgresql/18/docker |
+| Restart policy | unless-stopped |
+| Timezone | Etc/UTC |
 | Max connections | 100 |
 | Shared buffers | 128 MB |
 | Page checksums | Enabled |
-| Healthcheck | `pg_isready` |
+| Healthcheck | pg_isready |
 | Interval / timeout | 10s / 5s |
 | Retries / start period | 5 / 30s |
 
-Последний запуск подтвердил статус `healthy`. Это проверка готовности сервера, а не проверка пароля или бизнес-запросов.
+Подтверждены:
+
+- Запуск PostgreSQL и статус healthy.
+- Подключение через DBeaver.
+- Авторизация и выполнение SQL-запросов.
+- Сохранность данных при пересоздании контейнера.
+- Применение миграций EF Core.
+- Работа API с PostgreSQL.
+- Создание изолированных тестовых контейнеров.
+
+Healthcheck проверяет готовность PostgreSQL, но не заменяет проверку авторизации и бизнес-запросов.
 
 ## Локальный запуск
 
 ### Требования
 
-- .NET 10 SDK (см. `global.json`).
-- Git, Docker Engine с Docker Compose; на Windows — Docker Desktop с WSL 2.
-- Visual Studio с поддержкой .NET 10 либо другой совместимый редактор (необязательно для CLI).
+- .NET 10 SDK согласно global.json.
+- Git.
+- Docker Engine с Docker Compose.
+- На Windows — Docker Desktop с WSL 2.
+- Visual Studio с поддержкой .NET 10 либо другой совместимый редактор.
 - DBeaver и Bruno — рекомендуемые инструменты разработки.
 
-### Подготовка
+### 1. Клонирование репозитория
 
 ```powershell
-git clone https://github.com/ol1vvvka/sentinel_dashboard.git
+git clone https://github.com/ol1vvvka/sentinel.git
 ```
 
 ```powershell
-cd sentinel_dashboard
+cd sentinel
 ```
+
+### 2. Настройка PostgreSQL
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Указать в `.env` собственный случайный пароль для `POSTGRES_PASSWORD`. Не публиковать этот файл и не добавлять его в Git. При существующем `.env` не перезаписывать его.
+Указать в `.env` собственный случайный пароль для POSTGRES_PASSWORD.
+
+Не публиковать этот файл и не добавлять его в Git. При существующем `.env` не перезаписывать его.
 
 ```powershell
 docker compose config --quiet
@@ -207,35 +486,307 @@ docker compose up -d
 docker compose ps
 ```
 
+Дождаться статуса healthy.
+
+Изменение пароля в `.env` после первоначальной инициализации PostgreSQL не изменяет пароль существующей роли автоматически.
+
+### 3. Настройка строки подключения
+
+Для локальной разработки используется .NET User Secrets.
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:SentinelDb" "Host=127.0.0.1;Port=5432;Database=sentinel;Username=sentinel;Password=YOUR_PASSWORD" --project Sentinel.Api
+```
+
+Заменить YOUR_PASSWORD фактическим паролем PostgreSQL.
+
+Альтернативный способ: открыть управление User Secrets проекта Sentinel.Api в Visual Studio и указать строку подключения в JSON.
+
+User Secrets предназначены для разработки и не являются зашифрованным хранилищем production-секретов. Не публиковать содержимое хранилища.
+
+### 4. Восстановление зависимостей
+
+```powershell
+dotnet restore
+```
+
+### 5. Установка инструмента миграций
+
+Если dotnet-ef ещё не установлен:
+
+```powershell
+dotnet tool install --global dotnet-ef --version 10.0.16
+```
+
+### 6. Применение миграций
+
+```powershell
+dotnet ef database update --project Sentinel.Infrastructure --startup-project Sentinel.Api --context SentinelDbContext -- --environment Development
+```
+
+Миграции применяются явно. Автоматическое применение при запуске API пока не настроено.
+
+### 7. Сборка
+
 ```powershell
 dotnet build
 ```
 
-Каркасы API и Dashboard можно запускать отдельно из Visual Studio или CLI:
+### 8. Запуск API
 
 ```powershell
-dotnet run --project Sentinel.Api/Sentinel.Api.csproj
+dotnet run --project Sentinel.Api --launch-profile https
 ```
+
+Для доверия локальному сертификату разработки при необходимости:
 
 ```powershell
-dotnet run --project Sentinel.Dashboard/Sentinel.Dashboard.csproj
+dotnet dev-certs https --trust
 ```
 
-Адреса приложений определяются профилями запуска и выводом терминала. Бизнес-эндпоинты и подключение API к PostgreSQL пока не реализованы.
+Проверить адрес API и OpenAPI по выводу терминала.
+
+### 9. Запуск Dashboard
+
+```powershell
+dotnet run --project Sentinel.Dashboard
+```
+
+Dashboard пока представляет собой каркас будущего пользовательского интерфейса.
 
 ### Остановка
+
+Остановить запущенные приложения и выполнить:
 
 ```powershell
 docker compose stop
 ```
 
-`docker compose down` удаляет контейнеры и сеть, но сохраняет именованный том. **Не используйте `docker compose down -v`, если необходимо сохранить данные:** эта команда удаляет том проекта. Том не заменяет резервное копирование.
+Команда `docker compose down` удаляет контейнеры и сеть, но сохраняет именованный том.
+
+**Не использовать `docker compose down -v`, если необходимо сохранить данные.**
+
+Именованный том не заменяет резервное копирование.
+
+## Тестирование
+
+### Стратегия тестирования
+
+```mermaid
+flowchart TD
+    A[Проверки качества Sentinel] --> B[Unit Tests]
+    A --> C[Integration Tests]
+    A --> D[Bruno API Tests]
+    B --> E[Domain]
+    B --> F[Application]
+    C --> G[Repository / PostgreSQL]
+    C -. Запланировано .-> H[REST API / WebApplicationFactory]
+    D --> I[HTTP-контракты]
+    D --> J[Бизнес-сценарии]
+    D --> K[Негативные сценарии]
+```
+
+### Модульные тесты
+
+Проверяются:
+
+- Создание и валидация доменных сущностей.
+- Граничные значения.
+- Изменение состояния.
+- Идемпотентность операций.
+- Атомарность обновления.
+- DTO и маппинг.
+- Прикладные сервисы.
+- Взаимодействие с репозиториями.
+- Передача CancellationToken.
+- Регистрация зависимостей.
+
+Запуск:
+
+```powershell
+dotnet test Sentinel.UnitTests
+```
+
+### Интеграционные тесты
+
+Используется реальный PostgreSQL в изолированных контейнерах Testcontainers.
+
+Тестовая инфраструктура самостоятельно создаёт временную базу, применяет миграции и очищает данные между тестами.
+
+Проверяются операции репозитория, сохранение данных, поиск, фильтрация, сортировка и изменение состояния.
+
+Запуск:
+
+```powershell
+dotnet test IntegrationTests
+```
+
+Для выполнения необходим запущенный Docker.
+
+### Полное регрессионное тестирование
+
+```powershell
+dotnet test
+```
+
+При наличии актуальной сборки:
+
+```powershell
+dotnet test --no-build
+```
+
+### Покрытие кода
+
+```powershell
+dotnet test --collect:"XPlat Code Coverage"
+```
+
+На предыдущих этапах достигнуто 100% покрытия строк и ветвлений для MonitoredService, MonitoredServiceMapping и MonitoredServiceRepository.
+
+Показатели относятся к конкретным классам и ранее проверенным версиям кода. Актуальное покрытие всего решения требует отдельного измерения.
+
+### Функциональное тестирование REST API
+
+Коллекция Bruno расположена в каталоге `Bruno/` и содержит 26 последовательных сценариев.
+
+Проверяются:
+
+- Получение списка сервисов.
+- Создание и получение по идентификатору.
+- Независимый поиск по имени и URL.
+- Фильтрация активных и отключённых сервисов.
+- Обновление.
+- Включение и отключение.
+- Ошибки доменной валидации.
+- Некорректный JSON.
+- Некорректные параметры запроса.
+- Отсутствующие ресурсы.
+- Сохранность состояния после невалидного обновления.
+- Удаление и финальная очистка.
+
+Коллекция использует динамический идентификатор serviceId, сохраняемый после создания тестового сервиса.
+
+Для проверки атомарности обновления используется снимок состояния serviceSnapshot. При сравнении временных меток учитывается точность PostgreSQL.
+
+Таймаут каждого HTTP-запроса составляет 10 секунд.
+
+#### Запуск коллекции Bruno
+
+1. Запустить PostgreSQL и Sentinel.Api.
+2. Открыть Bruno.
+3. Открыть коллекцию из каталога `Bruno/`.
+4. Импортировать файл `Bruno/local.json` как окружение.
+5. Выбрать окружение local.
+6. Проверить значение baseUrl: `https://localhost:7201`.
+7. Открыть меню коллекции и выбрать Run.
+8. Выбрать все 26 запросов.
+9. Установить одну итерацию и сохранить исходную последовательность.
+10. Запустить коллекцию.
+
+Ожидаемый результат:
+
+| HTTP-статус | Количество запросов |
+|---|---:|
+| 200 OK | 11 |
+| 201 Created | 1 |
+| 204 No Content | 1 |
+| 400 Bad Request | 7 |
+| 404 Not Found | 6 |
+| Всего | 26 |
+
+Последний успешный прогон: 26 из 26 сценариев.
+
+Коллекция создаёт, изменяет и удаляет тестовый сервис. Использовать только локальное или специально выделенное тестовое окружение.
+
+При аварийном завершении прогона до удаления тестовая запись может остаться в базе. Перед повторным запуском необходимо проверить состояние данных.
+
+Bruno не заменяет интеграционные тесты API на основе WebApplicationFactory. Их реализация запланирована в задаче #18.
+
+## CI/CD
+
+GitHub Actions обеспечивает автоматическую проверку изменений.
+
+Конфигурация: `.github/workflows/ci.yml`.
+
+### CI Pipeline
+
+```mermaid
+flowchart LR
+    A[Push / Pull Request / Manual] --> B[Restore]
+    B --> C[Build]
+    C --> D[Unit Tests]
+    D --> E[Integration Tests]
+    E --> F[Dependency Audit]
+    F --> G[Quality Gate]
+```
+
+Pipeline включает:
+
+- Установку SDK согласно global.json.
+- Восстановление NuGet-зависимостей.
+- Сборку решения.
+- Модульное тестирование.
+- Интеграционное тестирование.
+- Проверку зависимостей.
+- Публикацию результатов тестирования и отчёта аудита.
+
+Автоматический запуск Bruno в CI пока не настроен.
+
+CD, автоматическое развёртывание, CodeQL и обязательный порог покрытия кода запланированы на последующие этапы.
+
+## Git Workflow
+
+Разработка ведётся в отдельных feature-ветках.
+
+```mermaid
+flowchart LR
+    A[GitHub Issue] --> B[Feature Branch]
+    B --> C[Development]
+    C --> D[Local Tests]
+    D --> E[Pull Request]
+    E --> F[GitHub Actions]
+    F --> G[Merge to main]
+    G --> H[Close Issue]
+```
+
+Для основной ветки настроены:
+
+- Обязательное использование Pull Request.
+- Обязательная проверка Build and Test.
+- Требование актуальности ветки перед слиянием.
+- Запрет принудительной перезаписи истории.
+- Ограничение удаления ветки.
+
+Используются Conventional Commits с английскими типами и областями изменений и русскоязычными описаниями.
+
+Примеры:
+
+```text
+feat(domain): реализация доменной сущности
+fix(api): исправление обработки ошибок
+test(infrastructure): добавление интеграционных тестов
+docs: актуализация документации
+```
+
+### Управление проектом
+
+Задачи ведутся через GitHub Issues, Milestones и GitHub Projects.
+
+Статусы:
+
+| Статус | Назначение |
+|---|---|
+| Backlog | Задача запланирована |
+| Ready | Требования определены |
+| In Progress | Выполняется разработка |
+| Testing | Выполняются проверки |
+| Done | Изменения проверены и зафиксированы |
 
 ## Целевой процесс мониторинга
 
 ```mermaid
 flowchart TD
-    A[BackgroundService: планировщик] --> B[Получение сервисов для проверки]
+    A[BackgroundService: планировщик] --> B[Получение активных сервисов]
     B --> C[HTTP / HTTPS запрос]
     C --> D{Проверка успешна?}
     D -->|Да| E[UP]
@@ -246,23 +797,31 @@ flowchart TD
     H --> I[Dashboard и отчёты]
 ```
 
-Предполагается сохранять время проверки, статус, HTTP-код, длительность ответа и сведения об ошибке. Модель статусов и критерии успешности будут уточнены в Domain.
+Monitoring Engine пока не реализован.
 
-## Предварительная модель данных
+Предполагается сохранять время проверки, статус, HTTP-код, длительность ответа и сведения об ошибке.
+
+Модель статусов, критерии успешности, политика повторных попыток и ограничения параллельного выполнения будут определены на этапе проектирования движка мониторинга.
+
+## Целевая модель данных
 
 ```mermaid
 erDiagram
     MONITORED_SERVICES ||--o{ CHECK_RESULTS : has
     MONITORED_SERVICES ||--o{ INCIDENTS : has
+
     MONITORED_SERVICES {
         uuid Id PK
         string Name
+        string Description
         string Url
-        int CheckInterval
-        int Timeout
+        int CheckIntervalSeconds
+        int TimeoutSeconds
         bool IsEnabled
         datetime CreatedAt
+        datetime UpdatedAt
     }
+
     CHECK_RESULTS {
         uuid Id PK
         uuid ServiceId FK
@@ -272,6 +831,7 @@ erDiagram
         int StatusCode
         string ErrorMessage
     }
+
     INCIDENTS {
         uuid Id PK
         uuid ServiceId FK
@@ -282,37 +842,72 @@ erDiagram
     }
 ```
 
-Концептуальная ER-модель: таблицы не созданы. Типы ключей, nullable-поля, единицы измерения интервалов, индексы и ограничения будут уточнены при проектировании.
+Таблица monitored_services реализована. CHECK_RESULTS и INCIDENTS являются концептуальными сущностями будущих этапов.
 
 ## Roadmap
 
 ### 1.0 — VK Education
 
-- [ ] Регистрация контролируемых сервисов.
-- [ ] Список сервисов.
-- [ ] Поиск и фильтрация.
-- [ ] Детальная информация о сервисе.
-- [ ] Периодические проверки доступности.
-- [ ] Измерение времени ответа.
-- [ ] Хранение результатов проверок.
-- [ ] Отображение текущего статуса.
-- [ ] История состояний.
-- [ ] Метрики доступности.
-- [ ] Отчёты.
+Обязательные требования брифа:
+
+| Требование | Статус |
+|---|---|
+| Регистрация контролируемых сервисов | Backend реализован |
+| Список сервисов | Backend реализован |
+| Поиск и фильтрация | Backend реализован |
+| Детальная информация о сервисе | Backend реализован |
+| Периодические проверки доступности | Запланировано |
+| Измерение времени ответа | Запланировано |
+| Хранение результатов проверок | Запланировано |
+| Отображение текущего статуса | Запланировано |
+| История состояний | Запланировано |
+| Метрики доступности | Запланировано |
+| Отчёты | Запланировано |
+
+Первые четыре требования реализованы на уровне серверной части. Полное выполнение будет подтверждено после реализации пользовательского интерфейса и сквозного тестирования.
 
 ### 2.0 — Professional
 
-- [ ] Уведомления через VK Messenger или MAX и email.
-- [ ] Графики и расширенные дашборды.
-- [ ] Публичные REST-контракты для интеграций.
-- [ ] Дополнительные типы проверок.
-- [ ] Пользователи и роли.
-- [ ] Экспорт CSV/Excel.
-- [ ] История инцидентов.
+Дополнительные возможности:
+
+- Уведомления через VK Messenger или MAX.
+- Уведомления по email.
+- Графики доступности.
+- Расширенные дашборды.
+- REST API для внешних интеграций.
+- Дополнительные типы проверок.
+- Пользователи и роли.
+- Экспорт CSV/Excel.
+- История инцидентов.
+
+Базовый REST API уже реализован. Безопасный доступ внешних интеграций пока не предусмотрен.
 
 ### 3.0 — Enterprise
 
-Перспективные интеграции: FTP/FTPS, обмены с 1С, heartbeat конвертеров и ботов, TCP, SSL-сертификаты, базы данных и B2B-порталы. Проверки внешних систем должны выполняться только в рамках предоставленных полномочий.
+Перспективные интеграции:
+
+- FTP/FTPS.
+- Обмены с 1С.
+- Heartbeat конвертеров и ботов.
+- TCP-проверки.
+- Контроль SSL-сертификатов.
+- Мониторинг баз данных.
+- B2B-порталы.
+
+Проверки внешних систем должны выполняться только в рамках предоставленных полномочий.
+
+### План спринтов
+
+| Sprint | Направление | Статус |
+|---|---|---|
+| 0 | Project Setup | Завершён |
+| 1 | Service Management | В процессе |
+| 2 | Monitoring Engine | Запланировано |
+| 3 | Analytics | Запланировано |
+| 4 | Dashboard | Запланировано |
+| 5 | Testing & Release | Запланировано |
+| 6 | Professional Features | Запланировано |
+| 7 | Enterprise Features | Запланировано |
 
 ## Архитектурные решения
 
@@ -321,7 +916,7 @@ erDiagram
 | ADR-001 | .NET 10 LTS | Долгосрочная поддержка |
 | ADR-002 | Clean Architecture | Изоляция бизнес-логики |
 | ADR-003 | Модульный монолит | Контроль сложности |
-| ADR-004 | PostgreSQL | Открытая кроссплатформенная СУБД |
+| ADR-004 | PostgreSQL | Кроссплатформенная СУБД |
 | ADR-005 | Blazor Interactive Server | Единый стек C# |
 | ADR-006 | Docker Compose | Воспроизводимость окружения |
 | ADR-007 | Named Volume | Независимость данных от контейнера |
@@ -330,31 +925,74 @@ erDiagram
 | ADR-010 | xUnit | Автоматизированное тестирование |
 | ADR-011 | Conventional Commits | Прозрачная история изменений |
 | ADR-012 | global.json | Управление версией SDK |
+| ADR-013 | EF Core и Npgsql | Типизированный доступ к PostgreSQL |
+| ADR-014 | Repository Pattern | Изоляция persistence-слоя |
+| ADR-015 | DTO и явный маппинг | Разделение доменной модели и API |
+| ADR-016 | Testcontainers | Изолированное тестирование реальной СУБД |
+| ADR-017 | DomainValidationException | Разделение бизнес-ошибок и системных исключений |
+| ADR-018 | ProblemDetails | Стандартизированное представление HTTP-ошибок |
+| ADR-019 | Bruno | Воспроизводимые функциональные сценарии API |
+| ADR-020 | GitHub Actions | Автоматизированный контроль качества |
+| ADR-021 | Protected main | Защита основной ветки |
 
-Таблица представляет реестр решений, а не отдельные утверждённые ADR-документы.
+Таблица представляет реестр архитектурных решений, а не отдельные утверждённые ADR-документы.
+
+## Безопасность
+
+### Реализованные меры
+
+- Исключение `.env` из Git.
+- Хранение локальной строки подключения через User Secrets.
+- Ограничение доступа к PostgreSQL через loopback-интерфейс хоста.
+- Доменная валидация входных данных.
+- Ограничения целостности на уровне PostgreSQL.
+- Параметризованные запросы через EF Core.
+- Экранирование специальных символов поисковых шаблонов.
+- Глобальная обработка исключений.
+- Ограничение раскрытия внутренних ошибок API.
+- Защита основной ветки.
+- Dependabot.
+- Secret Protection и Push Protection.
+
+### Ограничения и технический долг
+
+- Начальная роль PostgreSQL sentinel обладает административными правами.
+- Отдельная роль приложения с минимальными привилегиями не создана.
+- User Secrets и `.env` не являются зашифрованными production-хранилищами.
+- Требуется аудит pg_hba.conf и локальных правил авторизации PostgreSQL.
+- Резервное копирование и восстановление данных не автоматизированы.
+- Аутентификация и авторизация API не реализованы.
+- Защита от SSRF должна быть реализована до запуска движка сетевых проверок.
+- Ограничения максимального интервала и таймаута требуют уточнения.
+- Rate limiting не настроен.
+- Пагинация и дополнительные индексы не реализованы.
+- Оптимистическая конкурентность не реализована.
+- Политика хранения результатов мониторинга ещё не определена.
+- CodeQL и автоматизированный анализ безопасности исходного кода не настроены.
+- Интеграционное тестирование HTTP API средствами xUnit запланировано.
+- Production-развёртывание не подготовлено.
+
+Текущая версия предназначена для локальной разработки и тестирования. Публикация API в открытой сети без дополнительных мер безопасности не рекомендуется.
 
 ## Инструменты разработки
 
-Версии по отчёту об установке (не являются минимальными требованиями): Visual Studio Community 2026 18.13.2, Docker Desktop 4.103.0, Docker Engine 29.10.2, Docker Compose 5.8.1, WSL 3.0.5.0, DBeaver 26.3.1, Bruno 4.4.0, dotnet-ef 10.0.16, Git 2.56.1.
+Версии по отчёту об установке и последующим проверкам:
 
-## Текущее состояние
+| Инструмент | Версия |
+|---|---|
+| Visual Studio Community 2026 | 18.13.2 |
+| .NET SDK | 10.0.405 |
+| Docker Desktop | 4.103.0 |
+| Docker Engine | 29.10.2 |
+| Docker Compose | 5.8.1 |
+| WSL | 3.0.5.0 |
+| DBeaver | 26.3.1 |
+| Bruno | 4.4.0 |
+| dotnet-ef | 10.0.16 |
+| Git | 2.56.1 |
 
-- [x] Решение и семь проектов .NET 10.
-- [x] Межпроектные зависимости.
-- [x] Фиксация SDK и настройка Git.
-- [x] Docker Compose, сеть, том и Healthcheck.
-- [x] Первый успешный запуск PostgreSQL.
-- [ ] Подключение через DBeaver и проверка авторизации.
-- [ ] Проверка сохранности данных при пересоздании контейнера.
-- [ ] Domain Model и прикладные сценарии.
-- [ ] EF Core, Npgsql и миграции.
-- [ ] Monitoring Engine, бизнес-эндпоинты и Dashboard.
-- [ ] Автоматизированные тесты и CI/CD.
-
-### Безопасность и ограничения
-
-Локальный `.env` хранит пароль незашифрованным и исключён из Git. PostgreSQL доступен через loopback-интерфейс хоста. Начальная роль `sentinel` обладает административными правами; отдельная роль приложения с минимальными привилегиями ещё не создана. В журнале инициализации зафиксирован `trust` для локальных подключений внутри контейнера; перед production необходим аудит `pg_hba.conf` и управление секретами. Создание и отправка последнего инфраструктурного коммита ещё не подтверждены.
+Указанные версии инструментов не являются минимальными системными требованиями.
 
 ## История изменений
 
-См. [CHANGELOG.md](CHANGELOG.md). Используются Conventional Commits с русскоязычными описаниями и английскими типами и областями изменений.
+См. [CHANGELOG.md](CHANGELOG.md).
