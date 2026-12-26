@@ -54,7 +54,7 @@ namespace Sentinel.IntegrationTests.Fixtures
 
             // очищаем данные без пересоздания контейнера и схемы БД.
             await context.Database.ExecuteSqlRawAsync(
-                "TRUNCATE TABLE public.monitored_services;");
+                "TRUNCATE TABLE public.check_results, public.monitored_services;");
         }
     }
 }

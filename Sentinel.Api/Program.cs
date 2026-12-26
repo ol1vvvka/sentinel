@@ -11,6 +11,8 @@ var connectionString =
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
+if (builder.Configuration.GetValue<bool>("Monitoring:Enabled"))
+    builder.Services.AddHostedService<Sentinel.Api.Monitoring.MonitoringWorker>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

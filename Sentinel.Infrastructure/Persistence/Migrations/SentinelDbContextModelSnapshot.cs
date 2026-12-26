@@ -22,6 +22,38 @@ namespace Sentinel.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Sentinel.Domain.Entities.CheckResult", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DurationMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("HttpStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId", "CheckedAt");
+
+                    b.ToTable("check_results", (string)null);
+                });
+
             modelBuilder.Entity("Sentinel.Domain.Entities.MonitoredService", b =>
                 {
                     b.Property<Guid>("Id")
@@ -73,6 +105,15 @@ namespace Sentinel.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_monitored_services_timeout", "timeout_seconds > 0");
                         });
+                });
+
+            modelBuilder.Entity("Sentinel.Domain.Entities.CheckResult", b =>
+                {
+                    b.HasOne("Sentinel.Domain.Entities.MonitoredService", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
