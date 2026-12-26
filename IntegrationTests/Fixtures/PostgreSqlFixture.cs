@@ -5,9 +5,10 @@ using Xunit;
 
 namespace Sentinel.IntegrationTests.Fixtures
 {
+    // управление тестовым окружением PostgreSQL
     public sealed class PostgreSqlFixture : IAsyncLifetime
     {
-        // изолированный контейнер PostgreSQL для тестирования.
+        // изолированный контейнер исключает зависимость тестов от локальной БД.
         private readonly PostgreSqlContainer _container =
             new PostgreSqlBuilder("postgres:18.7")
                 .WithDatabase("sentinel_tests")
@@ -15,38 +16,43 @@ namespace Sentinel.IntegrationTests.Fixtures
                 .WithPassword("sentinel_test_password")
                 .Build();
 
-        // запуск контейнера и подготовка схемы базы данных.
+        // строка подключения к запущенному тестовому контейнеру
+        public string ConnectionString => _container.GetConnectionString();
+
+        // запуск контейнера и подготовка схемы БД
         public async Task InitializeAsync()
         {
             await _container.StartAsync();
 
             await using var context = CreateDbContext();
 
+            // используем миграции для проверки реальной схемы БД.
             await context.Database.MigrateAsync();
         }
 
-        // создание независимого экземпляра контекста.
+        // создание независимого контекста тестовой БД
         public SentinelDbContext CreateDbContext()
         {
             var options =
                 new DbContextOptionsBuilder<SentinelDbContext>()
-                    .UseNpgsql(_container.GetConnectionString())
+                    .UseNpgsql(ConnectionString)
                     .Options;
 
             return new SentinelDbContext(options);
         }
 
-        // освобождение ресурсов тестового окружения.
+        // освобождение ресурсов тестового контейнера
         public async Task DisposeAsync()
         {
             await _container.DisposeAsync();
         }
 
-        // очистка тестовых данных перед выполнением очередного теста.
+        // очистка данных между тестами
         public async Task ResetDatabaseAsync()
         {
             await using var context = CreateDbContext();
 
+            // очищаем данные без пересоздания контейнера и схемы БД.
             await context.Database.ExecuteSqlRawAsync(
                 "TRUNCATE TABLE public.monitored_services;");
         }

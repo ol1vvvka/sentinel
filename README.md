@@ -2,7 +2,7 @@
 
 Система мониторинга доступности веб-сервисов и инфраструктурных компонентов. Проект разрабатывается в рамках VK Education с перспективой корпоративного применения.
 
-> **Статус на 25.12.2026:** Sprint 1 — Service Management. Реализованы доменная модель, прикладной слой, хранение данных в PostgreSQL, репозиторий и REST API управления контролируемыми сервисами. Локальные регрессионные и функциональные тесты успешно пройдены. Подготавливается Pull Request задачи #17. Интеграционное тестирование REST API средствами xUnit запланировано в задаче #18.
+> **Статус на 26.12.2026:** Sprint 1 — Service Management. Реализованы доменная модель, прикладной слой, хранение данных в PostgreSQL, репозиторий и REST API управления контролируемыми сервисами. Задача #17 завершена, PR #28 слит в main. Интеграционные тесты REST API (#18) прошли локально и в GitHub Actions. [PR #29](https://github.com/ol1vvvka/sentinel/pull/29) содержит 61 новый тестовый случай.
 
 [Репозиторий проекта](https://github.com/ol1vvvka/sentinel)
 
@@ -16,6 +16,7 @@
 | Application Layer | Реализовано |
 | Persistence Layer | Реализовано |
 | REST API | Реализовано, локально протестировано |
+| HTTP-интеграционные тесты API (#18) | 186/186 тестов прошли в CI для PR #29 |
 | PostgreSQL | Настроено |
 | Monitoring Engine | Запланировано |
 | Dashboard | Создан каркас |
@@ -27,14 +28,12 @@
 | Категория | Результат |
 |---|---:|
 | Сборка проектов | 7/7 |
-| Тесты xUnit | 125/125 |
+| Тесты xUnit | 186/186 (91 unit + 95 integration) |
 | Функциональные сценарии Bruno | 26/26 |
 | Проваленные тесты | 0 |
 | Пропущенные тесты xUnit | 0 |
-| Время сборки | 6,5 с |
-| Длительность тестов xUnit | 9,7 с |
 
-Результаты зафиксированы 25.12.2026. Время выполнения зависит от аппаратной конфигурации и состояния окружения.
+Регрессия xUnit и покрытие API повторно проверены 26.12.2026; Bruno 26/26 — отдельный предыдущий прогон от 25.12.2026. Время выполнения зависит от аппаратной конфигурации и состояния окружения.
 
 Успешное прохождение всех сценариев не означает полного покрытия исходного кода или отсутствия дефектов.
 
@@ -54,7 +53,7 @@
 | Мониторинг | BackgroundService, IHttpClientFactory | Запланировано |
 | Модульные тесты | xUnit, NSubstitute | Используется |
 | Покрытие кода | Coverlet | Используется |
-| Интеграционные тесты | Testcontainers | Используется |
+| Интеграционные тесты | WebApplicationFactory, Testcontainers | Используется |
 | Функциональное тестирование API | Bruno | Используется |
 | Контроль версий | Git, GitHub | Настроено |
 | CI | GitHub Actions | Настроено |
@@ -150,6 +149,11 @@ Sentinel/
 ├── Sentinel.Dashboard/
 ├── Sentinel.UnitTests/
 ├── IntegrationTests/
+│   ├── Api/
+│   ├── DependencyInjection/
+│   ├── Fixtures/
+│   ├── Infrastructure/
+│   ├── Persistence/
 │   └── Sentinel.IntegrationTests.csproj
 ├── Sentinel.slnx
 ├── compose.yaml
@@ -348,11 +352,11 @@ Content-Type: application/json
 
 Ответы содержат идентификатор трассировки для диагностики.
 
-Обработка HTTP 500 реализована, но отдельный автоматизированный сценарий её проверки пока отсутствует.
+Обработка HTTP 500 проверяется в тестовом хосте с имитацией отказа прикладного сервиса: ответ содержит Problem Details и traceId, не раскрывает сообщение исключения, его тип и стек вызовов.
 
 ## Зависимости NuGet
 
-Актуальные версии по результатам проверки от 25.12.2026.
+Актуальные версии прямых зависимостей по файлам проектов на 26.12.2026.
 
 | Пакет | Версия | Проект |
 |---|---|---|
@@ -368,6 +372,7 @@ Content-Type: application/json
 | coverlet.collector | 6.0.4 | UnitTests, IntegrationTests |
 | NSubstitute | 6.2.0 | UnitTests |
 | Testcontainers.PostgreSql | 4.17.0 | IntegrationTests |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.16 | IntegrationTests |
 
 Domain не содержит дополнительных NuGet-зависимостей.
 
@@ -377,7 +382,6 @@ Domain не содержит дополнительных NuGet-зависимо
 
 | Пакет / технология | Назначение |
 |---|---|
-| Microsoft.AspNetCore.Mvc.Testing | Интеграционное тестирование API |
 | Serilog | Структурированное логирование |
 | OpenTelemetry | Метрики и трассировка |
 | ASP.NET Core Identity | Пользователи и роли |
@@ -580,7 +584,7 @@ flowchart TD
     B --> E[Domain]
     B --> F[Application]
     C --> G[Repository / PostgreSQL]
-    C -. Запланировано .-> H[REST API / WebApplicationFactory]
+    C --> H[REST API / WebApplicationFactory]
     D --> I[HTTP-контракты]
     D --> J[Бизнес-сценарии]
     D --> K[Негативные сценарии]
@@ -615,13 +619,36 @@ dotnet test Sentinel.UnitTests
 
 Проверяются операции репозитория, сохранение данных, поиск, фильтрация, сортировка и изменение состояния.
 
+HTTP-тесты используют `SentinelWebApplicationFactory` (`WebApplicationFactory<Program>`) в среде `Testing` и проходят через контроллер, Application, EF Core/Npgsql и реальную PostgreSQL. Строка подключения заменяется до регистрации инфраструктуры; перед очисткой проверяется соответствие базы `sentinel_tests`, адреса, порта и учётных данных контейнера. Каждый тестовый класс с `IClassFixture<PostgreSqlFixture>` получает собственный контейнер, а тесты внутри класса выполняются последовательно.
+
+Из 95 интеграционных случаев 28 проверяют репозиторий, 6 — DI, 58 — контроллер, 2 — обработчик исключений, 1 — изоляцию тестового хоста. HTTP-сценарии включают CRUD и сохранение в БД, поиск и фильтрацию, идемпотентность активности, HTTP 400/404/500, некорректный JSON, формат Problem Details и атомарность невалидного обновления.
+
 Запуск:
 
 ```powershell
-dotnet test IntegrationTests
+dotnet test IntegrationTests/Sentinel.IntegrationTests.csproj
 ```
 
 Для выполнения необходим запущенный Docker.
+
+### Покрытие API
+
+Для `MonitoredServicesController` и `GlobalExceptionHandler`, включая сгенерированные async state machines, локально подтверждено 100% покрытия строк и ветвлений. Это метрика только указанных классов, а не всей сборки API или решения.
+
+Повторное измерение после сборки:
+
+```powershell
+dotnet build
+$coverageDir = "TestResults/ApiCoverage-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+dotnet test IntegrationTests/Sentinel.IntegrationTests.csproj --no-build --collect:"XPlat Code Coverage" --results-directory $coverageDir
+$report = Get-ChildItem $coverageDir -Recurse -Filter coverage.cobertura.xml
+[xml]$coverage = Get-Content $report.FullName -Raw -Encoding UTF8
+$coverage.coverage.packages.package.classes.class |
+    Where-Object { $_.name -like "Sentinel.Api.Controllers.MonitoredServicesController*" -or $_.name -like "Sentinel.Api.Exceptions.GlobalExceptionHandler*" } |
+    Format-Table name, 'line-rate', 'branch-rate' -AutoSize
+```
+
+Значение `1` в обеих метриках означает 100%. Артефакты `TestResults` не включаются в Git.
 
 ### Полное регрессионное тестирование
 
@@ -700,7 +727,7 @@ dotnet test --collect:"XPlat Code Coverage"
 
 При аварийном завершении прогона до удаления тестовая запись может остаться в базе. Перед повторным запуском необходимо проверить состояние данных.
 
-Bruno не заменяет интеграционные тесты API на основе WebApplicationFactory. Их реализация запланирована в задаче #18.
+Bruno дополняет HTTP-интеграционные тесты xUnit на основе WebApplicationFactory; для прогона xUnit отдельный запущенный API и Bruno не требуются.
 
 ## CI/CD
 
@@ -726,11 +753,13 @@ Pipeline включает:
 - Восстановление NuGet-зависимостей.
 - Сборку решения.
 - Модульное тестирование.
-- Интеграционное тестирование.
+- Интеграционное тестирование репозитория, DI и HTTP API с PostgreSQL Testcontainers.
 - Проверку зависимостей.
 - Публикацию результатов тестирования и отчёта аудита.
 
 Автоматический запуск Bruno в CI пока не настроен.
+
+Существующий workflow запускает весь интеграционный проект и собирает покрытие через Coverlet. В [прогоне #18](https://github.com/ol1vvvka/sentinel/actions/runs/51972854172) прошли Release-сборка, 91 модульный и 95 интеграционных тестов, а также аудит NuGet. Отчёты TRX и Cobertura доступны в артефакте `test-results`, отчёт аудита — в `security-report`. Workflow хранит их 30 дней.
 
 CD, автоматическое развёртывание, CodeQL и обязательный порог покрытия кода запланированы на последующие этапы.
 
@@ -901,7 +930,7 @@ erDiagram
 | Sprint | Направление | Статус |
 |---|---|---|
 | 0 | Project Setup | Завершён |
-| 1 | Service Management | В процессе |
+| 1 | Service Management | #17 завершена, #18 прошла CI в PR #29 |
 | 2 | Monitoring Engine | Запланировано |
 | 3 | Analytics | Запланировано |
 | 4 | Dashboard | Запланировано |
@@ -934,6 +963,7 @@ erDiagram
 | ADR-019 | Bruno | Воспроизводимые функциональные сценарии API |
 | ADR-020 | GitHub Actions | Автоматизированный контроль качества |
 | ADR-021 | Protected main | Защита основной ветки |
+| ADR-022 | WebApplicationFactory и среда Testing | Проверка HTTP API с реальной PostgreSQL в изолированном тестовом хосте |
 
 Таблица представляет реестр архитектурных решений, а не отдельные утверждённые ADR-документы.
 
@@ -950,6 +980,7 @@ erDiagram
 - Экранирование специальных символов поисковых шаблонов.
 - Глобальная обработка исключений.
 - Ограничение раскрытия внутренних ошибок API.
+- Изоляция HTTP-тестов от рабочей БД с проверкой подключения перед очисткой тестовых данных.
 - Защита основной ветки.
 - Dependabot.
 - Secret Protection и Push Protection.
@@ -969,7 +1000,6 @@ erDiagram
 - Оптимистическая конкурентность не реализована.
 - Политика хранения результатов мониторинга ещё не определена.
 - CodeQL и автоматизированный анализ безопасности исходного кода не настроены.
-- Интеграционное тестирование HTTP API средствами xUnit запланировано.
 - Production-развёртывание не подготовлено.
 
 Текущая версия предназначена для локальной разработки и тестирования. Публикация API в открытой сети без дополнительных мер безопасности не рекомендуется.
