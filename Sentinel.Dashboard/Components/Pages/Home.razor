@@ -9,7 +9,9 @@
 <h2>Регистрация</h2>
 <form @onsubmit="Create" @onsubmit:preventDefault>
 <label>Название<input required maxlength="200" @bind="name" /></label>
-<label>URL<input required type="url" @bind="url" /></label>
+<label>URL<input required type="url" maxlength="2048" @bind="url" /></label>
+<label>Интервал, с<input type="number" min="1" required @bind="interval" /></label>
+<label>Таймаут, с<input type="number" min="1" max="60" required @bind="timeout" /></label>
 <button disabled="@busy">Добавить сервис</button>
 </form>
 </section>
@@ -34,7 +36,8 @@
 <section>
 <h2>@selected.Name</h2><p>@selected.Url · интервал @selected.CheckIntervalSeconds с · таймаут @selected.TimeoutSeconds с</p>
 <p>@selected.Description</p>
-<label>Период<select @bind="hours" @bind:after="ReloadReport"><option value="1">Час</option><option value="24">Сутки</option><option value="168">Неделя</option><option value="720">30 дней</option></select></label>
+<p>Мониторинг @(selected.IsEnabled ? "включён" : "отключён"). Время проверок указано в UTC.</p>
+<label>Период<select disabled="@busy" @bind="hours" @bind:after="ReloadReport"><option value="1">Час</option><option value="24">Сутки</option><option value="168">Неделя</option><option value="720">30 дней</option></select></label>
 <button disabled="@busy" @onclick="ReloadReport">Обновить отчёт</button>
 @if (report is not null)
 {
@@ -57,7 +60,7 @@
     private Service? selected;
     private Report? report;
     private string name = "", url = "", search = "", filter = "";
-    private int hours = 24;
+    private int hours = 24, interval = 60, timeout = 10;
     private string? error;
     private bool busy;
     private static string Metric(double? value, string unit) => value.HasValue ? $"{value:N1}{unit}" : "—";
@@ -77,14 +80,15 @@
         $"api/services?searchTerm={Uri.EscapeDataString(search)}" + (filter.Length == 0 ? "" : $"&isEnabled={filter}"));
     private Task Refresh() => Run(Load);
     private Task Create() => Run(async api => {
-        using var response = await api.PostAsJsonAsync("api/services", new { name, url });
+        using var response = await api.PostAsJsonAsync("api/services", new { name, url, checkIntervalSeconds = interval, timeoutSeconds = timeout });
         response.EnsureSuccessStatusCode();
-        name = url = "";
+        name = url = search = filter = "";
         await Load(api);
     });
     private Task Toggle(Service s) => Run(async api => {
         using var response = await api.PatchAsync($"api/services/{s.Id}/{(s.IsEnabled ? "disable" : "enable")}", null);
         response.EnsureSuccessStatusCode();
+        if (selected?.Id == s.Id) selected = await response.Content.ReadFromJsonAsync<Service>();
         await Load(api);
     });
     private Task Select(Service s) { selected = s; return ReloadReport(); }
