@@ -13,8 +13,11 @@ namespace Sentinel.IntegrationTests.Api;
 
 public sealed class MonitoringTests(PostgreSqlFixture fixture) : IClassFixture<PostgreSqlFixture>
 {
-    [Fact]
-    public async Task Monitoring_RegisteredTarget_PersistsResponseAndIgnoresRedirect()
+    [Theory]
+    [InlineData(302, "http_error")]
+    [InlineData(200, "up")]
+    [InlineData(null, "timeout")]
+    public async Task Monitoring_RegisteredTarget_PersistsOutcome(int? status, string outcome)
     {
         await fixture.ResetDatabaseAsync();
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -33,7 +36,7 @@ public sealed class MonitoringTests(PostgreSqlFixture fixture) : IClassFixture<P
         var ct = stop.Token;
         using var ignored = await client.PostAsJsonAsync("/api/services", new { name = "Other", url = target + "/other" }, ct);
         ignored.EnsureSuccessStatusCode();
-        using var created = await client.PostAsJsonAsync("/api/services", new { name = "Probe", url = target }, ct);
+        using var created = await client.PostAsJsonAsync("/api/services", new { name = "Probe", url = target, timeoutSeconds = 1 }, ct);
         created.EnsureSuccessStatusCode();
         var path = created.Headers.Location!.AbsolutePath;
         using var peer = await listener.AcceptTcpClientAsync(ct);
@@ -41,12 +44,15 @@ public sealed class MonitoringTests(PostgreSqlFixture fixture) : IClassFixture<P
         using var reader = new StreamReader(stream);
         Assert.StartsWith("GET /health ", await reader.ReadLineAsync(ct));
         while (!string.IsNullOrEmpty(await reader.ReadLineAsync(ct))) { }
-        await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 302 Found\r\nLocation: {target}/other\r\nContent-Length: 0\r\n\r\n"), ct);
+        if (status.HasValue)
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status} Response\r\nLocation: {target}/other\r\nContent-Length: 0\r\n\r\n"), ct);
         await using var db = fixture.CreateDbContext();
         while (!await db.Set<CheckResult>().AnyAsync(ct)) await Task.Delay(100, ct);
         var report = await client.GetFromJsonAsync<JsonElement>(path + "/monitoring", ct);
-        Assert.Equal(302, report.GetProperty("latest").GetProperty("httpStatus").GetInt32());
-        Assert.Equal(0, report.GetProperty("availabilityPercent").GetDouble());
+        var latest = report.GetProperty("latest");
+        Assert.Equal(outcome, latest.GetProperty("outcome").GetString());
+        Assert.Equal(status, latest.GetProperty("httpStatus").Deserialize<int?>());
+        Assert.Equal(status == 200 ? 100 : 0, report.GetProperty("availabilityPercent").GetDouble());
         Assert.False(listener.Pending());
         using var deleted = await client.DeleteAsync(path, ct);
         deleted.EnsureSuccessStatusCode();

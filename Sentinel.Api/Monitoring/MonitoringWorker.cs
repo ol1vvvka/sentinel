@@ -30,6 +30,9 @@ public sealed class MonitoringWorker(IServiceScopeFactory scopes, IConfiguration
                     if (!targets.TryGetValue(s.Url, out var address) ||
                         item.Last > DateTimeOffset.UtcNow.AddSeconds(-s.CheckIntervalSeconds)) continue;
                     var result = await ProbeAsync(s, address, stoppingToken);
+                    // за время запроса пользователь мог отключить или изменить сервис
+                    if (!await db.MonitoredServices.AnyAsync(x => x.Id == s.Id && x.IsEnabled &&
+                        x.Url == s.Url && x.UpdatedAt == s.UpdatedAt, stoppingToken)) continue;
                     results.Add(result);
                     await db.SaveChangesAsync(stoppingToken);
                     db.ChangeTracker.Clear();
