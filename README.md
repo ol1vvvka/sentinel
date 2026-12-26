@@ -2,7 +2,7 @@
 
 Система мониторинга доступности веб-сервисов и инфраструктурных компонентов. Проект разрабатывается в рамках VK Education с перспективой корпоративного применения.
 
-> **Статус на 26.12.2026:** Sprint 1 — Service Management. Реализованы доменная модель, прикладной слой, хранение данных в PostgreSQL, репозиторий и REST API управления контролируемыми сервисами. Задача #17 завершена, PR #28 слит в main. Интеграционные тесты REST API (#18) прошли локально и в GitHub Actions. [PR #29](https://github.com/ol1vvvka/sentinel/pull/29) содержит 61 новый тестовый случай.
+> **Sentinel 1.0 · VK Education** — локальная версия для проверки доступности сервисов. [Запуск и демонстрация](docs/monitoring.md) · [API отчётов](docs/monitoring.md#report) · [Приёмка и эксплуатация](docs/monitoring.md#operations)
 
 [Репозиторий проекта](https://github.com/ol1vvvka/sentinel)
 
@@ -11,15 +11,15 @@
 | Компонент | Статус |
 |---|---|
 | Sprint 0 — Project Setup | Завершён |
-| Sprint 1 — Service Management | В процессе завершения |
+| Sprint 1 — Service Management | Завершён |
 | Domain Model | Реализовано |
 | Application Layer | Реализовано |
 | Persistence Layer | Реализовано |
 | REST API | Реализовано, локально протестировано |
 | HTTP-интеграционные тесты API (#18) | 186/186 тестов прошли в CI для PR #29 |
 | PostgreSQL | Настроено |
-| Monitoring Engine | Запланировано |
-| Dashboard | Создан каркас |
+| Monitoring Engine | Реализован, включается настройкой |
+| Dashboard | Каталог и отчёты |
 | CI | Настроено |
 | CD | Запланировано |
 
@@ -28,7 +28,7 @@
 | Категория | Результат |
 |---|---:|
 | Сборка проектов | 7/7 |
-| Тесты xUnit | 186/186 (91 unit + 95 integration) |
+| Тесты xUnit | 190/190 (91 unit + 99 integration) |
 | Функциональные сценарии Bruno | 26/26 |
 | Проваленные тесты | 0 |
 | Пропущенные тесты xUnit | 0 |
@@ -44,13 +44,13 @@
 | Язык и платформа | C# 14 / .NET 10 LTS | Используется |
 | SDK | 10.0.405, latestPatch | Зафиксировано |
 | Backend | ASP.NET Core Web API, Controllers | Реализовано |
-| Frontend | Blazor Interactive Server | Каркас |
+| Frontend | Blazor Interactive Server | Реализовано |
 | База данных | PostgreSQL 18.7 | Используется |
 | Контейнеризация | Docker, Docker Compose, WSL 2 | Настроено |
 | API | REST / JSON, OpenAPI | Реализовано |
 | ORM | EF Core 10, Npgsql | Используется |
 | Dependency Injection | Microsoft.Extensions.DependencyInjection | Используется |
-| Мониторинг | BackgroundService, IHttpClientFactory | Запланировано |
+| Мониторинг | BackgroundService, SocketsHttpHandler | Реализовано |
 | Модульные тесты | xUnit, NSubstitute | Используется |
 | Покрытие кода | Coverlet | Используется |
 | Интеграционные тесты | WebApplicationFactory, Testcontainers | Используется |
@@ -70,7 +70,7 @@ Clean Architecture, модульный монолит серверной час�
 ```mermaid
 flowchart TD
     U[Пользователь / браузер] -->|HTTPS / SignalR| UI[Sentinel.Dashboard]
-    UI -. REST / JSON .-> API[Sentinel.Api]
+    UI -->|REST / JSON| API[Sentinel.Api]
     BR[Bruno] -->|HTTPS / REST| API
     API --> APP[Sentinel.Application]
     APP --> D[Sentinel.Domain]
@@ -79,7 +79,7 @@ flowchart TD
     INF --> D
     INF -->|EF Core / Npgsql| DB[(PostgreSQL 18.7)]
     DB --- V[(Docker Named Volume)]
-    INF -. Сетевые проверки .-> EXT[Контролируемые сервисы]
+    API -->|HTTP GET| EXT[Контролируемые сервисы]
 ```
 
 Пунктир обозначает запланированные взаимодействия. Схема отражает логические связи компонентов, а не исключительно направление ссылок между сборками.
@@ -102,7 +102,7 @@ flowchart TD
 
 Стрелка обозначает ProjectReference от зависимого проекта к зависимости.
 
-Всего семь проектов и девять прямых межпроектных ссылок. Циклических зависимостей нет. Dashboard не имеет межпроектных ссылок и будет взаимодействовать с серверной частью через HTTP API.
+Всего семь проектов и девять прямых межпроектных ссылок. Циклических зависимостей нет. Dashboard не имеет межпроектных ссылок и взаимодействует с серверной частью через HTTP API.
 
 | Проект | Ответственность |
 |---|---|
@@ -291,6 +291,7 @@ MonitoredServiceRepository обеспечивает:
 
 | Метод | Маршрут | Назначение | Успешный статус |
 |---|---|---|---:|
+| GET | /api/services/{id}/monitoring | [Отчёт за период](docs/monitoring.md#report) | 200 |
 | GET | /api/services | Список, поиск и фильтрация | 200 |
 | GET | /api/services/{id} | Получение сервиса | 200 |
 | POST | /api/services | Создание | 201 |
@@ -553,10 +554,10 @@ dotnet dev-certs https --trust
 ### 9. Запуск Dashboard
 
 ```powershell
-dotnet run --project Sentinel.Dashboard
+dotnet run --project Sentinel.Dashboard --launch-profile https
 ```
 
-Dashboard пока представляет собой каркас будущего пользовательского интерфейса.
+Откройте https://localhost:7067/. [Регистрация первой цели и проверка отчёта](docs/monitoring.md).
 
 ### Остановка
 
@@ -621,7 +622,7 @@ dotnet test Sentinel.UnitTests
 
 HTTP-тесты используют `SentinelWebApplicationFactory` (`WebApplicationFactory<Program>`) в среде `Testing` и проходят через контроллер, Application, EF Core/Npgsql и реальную PostgreSQL. Строка подключения заменяется до регистрации инфраструктуры; перед очисткой проверяется соответствие базы `sentinel_tests`, адреса, порта и учётных данных контейнера. Каждый тестовый класс с `IClassFixture<PostgreSqlFixture>` получает собственный контейнер, а тесты внутри класса выполняются последовательно.
 
-Из 95 интеграционных случаев 28 проверяют репозиторий, 6 — DI, 58 — контроллер, 2 — обработчик исключений, 1 — изоляцию тестового хоста. HTTP-сценарии включают CRUD и сохранение в БД, поиск и фильтрацию, идемпотентность активности, HTTP 400/404/500, некорректный JSON, формат Problem Details и атомарность невалидного обновления.
+Из 99 интеграционных случаев 28 проверяют репозиторий, 6 — DI, 58 — контроллер, 2 — обработчик исключений, 1 — изоляцию тестового хоста, 4 — движок и отчёты. HTTP-сценарии включают CRUD и сохранение в БД, поиск и фильтрацию, идемпотентность активности, HTTP 400/404/500, некорректный JSON, формат Problem Details и атомарность невалидного обновления.
 
 Запуск:
 
@@ -826,18 +827,13 @@ flowchart TD
     H --> I[Dashboard и отчёты]
 ```
 
-Monitoring Engine пока не реализован.
+[Параметры движка и формулы метрик](docs/monitoring.md). Движок запускается внутри API, Dashboard запрашивает отчёт через HTTP.
 
-Предполагается сохранять время проверки, статус, HTTP-код, длительность ответа и сведения об ошибке.
-
-Модель статусов, критерии успешности, политика повторных попыток и ограничения параллельного выполнения будут определены на этапе проектирования движка мониторинга.
-
-## Целевая модель данных
+## Модель данных
 
 ```mermaid
 erDiagram
     MONITORED_SERVICES ||--o{ CHECK_RESULTS : has
-    MONITORED_SERVICES ||--o{ INCIDENTS : has
 
     MONITORED_SERVICES {
         uuid Id PK
@@ -852,26 +848,16 @@ erDiagram
     }
 
     CHECK_RESULTS {
-        uuid Id PK
+        bigint Id PK
         uuid ServiceId FK
         datetime CheckedAt
-        string Status
-        int ResponseTimeMs
-        int StatusCode
-        string ErrorMessage
-    }
-
-    INCIDENTS {
-        uuid Id PK
-        uuid ServiceId FK
-        datetime StartedAt
-        datetime ResolvedAt
-        string Status
-        string Description
+        string Outcome
+        bigint DurationMs
+        int HttpStatus
     }
 ```
 
-Таблица monitored_services реализована. CHECK_RESULTS и INCIDENTS являются концептуальными сущностями будущих этапов.
+Миграция AddCheckResults создаёт check_results. История связана с сервисом внешним ключом с каскадным удалением.
 
 ## Roadmap
 
@@ -881,19 +867,19 @@ erDiagram
 
 | Требование | Статус |
 |---|---|
-| Регистрация контролируемых сервисов | Backend реализован |
-| Список сервисов | Backend реализован |
-| Поиск и фильтрация | Backend реализован |
-| Детальная информация о сервисе | Backend реализован |
-| Периодические проверки доступности | Запланировано |
-| Измерение времени ответа | Запланировано |
-| Хранение результатов проверок | Запланировано |
-| Отображение текущего статуса | Запланировано |
-| История состояний | Запланировано |
-| Метрики доступности | Запланировано |
-| Отчёты | Запланировано |
+| Регистрация контролируемых сервисов | Реализовано |
+| Список сервисов | Реализовано |
+| Поиск и фильтрация | Реализовано |
+| Детальная информация о сервисе | Реализовано |
+| Периодические проверки доступности | Реализовано |
+| Измерение времени ответа | Реализовано |
+| Хранение результатов проверок | Реализовано |
+| Отображение текущего статуса | Реализовано |
+| История состояний | Реализовано |
+| Метрики доступности | Реализовано |
+| Отчёты | Реализовано |
 
-Первые четыре требования реализованы на уровне серверной части. Полное выполнение будет подтверждено после реализации пользовательского интерфейса и сквозного тестирования.
+Сценарий приёмки описан в [руководстве](docs/monitoring.md).
 
 ### 2.0 — Professional
 
@@ -930,11 +916,11 @@ erDiagram
 | Sprint | Направление | Статус |
 |---|---|---|
 | 0 | Project Setup | Завершён |
-| 1 | Service Management | #17 завершена, #18 прошла CI в PR #29 |
-| 2 | Monitoring Engine | Запланировано |
-| 3 | Analytics | Запланировано |
-| 4 | Dashboard | Запланировано |
-| 5 | Testing & Release | Запланировано |
+| 1 | Service Management | Завершён |
+| 2 | Monitoring Engine | Реализовано в MVP |
+| 3 | Analytics | Реализовано в MVP |
+| 4 | Dashboard | Реализовано в MVP |
+| 5 | Testing & Release | Реализовано в MVP |
 | 6 | Professional Features | Запланировано |
 | 7 | Enterprise Features | Запланировано |
 
@@ -993,7 +979,7 @@ erDiagram
 - Требуется аудит pg_hba.conf и локальных правил авторизации PostgreSQL.
 - Резервное копирование и восстановление данных не автоматизированы.
 - Аутентификация и авторизация API не реализованы.
-- Защита от SSRF должна быть реализована до запуска движка сетевых проверок.
+- Проверки ограничены списком разрешённых URL с привязкой к IP. Оператор отвечает за выбор целей.
 - Ограничения максимального интервала и таймаута требуют уточнения.
 - Rate limiting не настроен.
 - Пагинация и дополнительные индексы не реализованы.
