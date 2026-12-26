@@ -1,6 +1,8 @@
 using Sentinel.Dashboard.Components;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddHttpClient("Sentinel", client =>
+    client.BaseAddress = new Uri(builder.Configuration["Api:BaseUrl"] ?? "https://localhost:7201/"));
 
 // Add services to the container.
 builder.Services.AddRazorComponents()

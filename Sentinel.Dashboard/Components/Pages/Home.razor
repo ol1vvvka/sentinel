@@ -1,7 +1,95 @@
-﻿@page "/"
-
-<PageTitle>Home</PageTitle>
-
-<h1>Hello, world!</h1>
-
-Welcome to your new app.
+@page "/"
+@inject IHttpClientFactory Clients
+<PageTitle>Sentinel · Сервисы</PageTitle>
+<main>
+<header><strong>Sentinel</strong><span>Мониторинг доступности</span></header>
+<h1>Сервисы</h1>
+@if (error is not null) { <p role="alert">@error</p> }
+<section>
+<h2>Регистрация</h2>
+<form @onsubmit="Create" @onsubmit:preventDefault>
+<label>Название<input required maxlength="200" @bind="name" /></label>
+<label>URL<input required type="url" @bind="url" /></label>
+<button disabled="@busy">Добавить сервис</button>
+</form>
+</section>
+<section>
+<h2>Каталог</h2>
+<form @onsubmit="Refresh" @onsubmit:preventDefault>
+<label>Название или URL<input type="search" @bind="search" /></label>
+<label>Мониторинг<select @bind="filter"><option value="">Все сервисы</option><option value="true">Включён</option><option value="false">Отключён</option></select></label>
+<button disabled="@busy">Найти</button>
+</form>
+@if (services is { Length: 0 }) { <p>Сервисы не найдены.</p> }
+@foreach (var s in services ?? [])
+{
+<article><div><h3>@s.Name</h3><small>@s.Url</small></div>
+<span>@(s.IsEnabled ? "Включён" : "Отключён")</span>
+<button disabled="@busy" @onclick="() => Toggle(s)">@(s.IsEnabled ? "Отключить" : "Включить")</button>
+<button disabled="@busy" @onclick="() => Select(s)">Отчёт</button></article>
+}
+</section>
+@if (selected is not null)
+{
+<section>
+<h2>@selected.Name</h2><p>@selected.Url · интервал @selected.CheckIntervalSeconds с · таймаут @selected.TimeoutSeconds с</p>
+<p>@selected.Description</p>
+<label>Период<select @bind="hours" @bind:after="ReloadReport"><option value="1">Час</option><option value="24">Сутки</option><option value="168">Неделя</option><option value="720">30 дней</option></select></label>
+<button disabled="@busy" @onclick="ReloadReport">Обновить отчёт</button>
+@if (report is not null)
+{
+<h3>Последняя проверка</h3><p>@(report.Latest is null ? "Проверок пока нет" : $"{Outcome(report.Latest.Outcome)} · {report.Latest.CheckedAt.UtcDateTime:u}")</p>
+<p>Проверок за период: @report.Count · Доступность: @Metric(report.AvailabilityPercent, "%") · Среднее время: @Metric(report.MeanDurationMs, " мс")</p>
+@if (report.History.Length > 0) {
+<table><thead><tr><th>Время UTC</th><th>Результат</th><th>HTTP</th><th>мс</th></tr></thead><tbody>
+@foreach (var row in report.History) { <tr><td>@row.CheckedAt.UtcDateTime.ToString("u")</td><td>@Outcome(row.Outcome)</td><td>@(row.HttpStatus?.ToString() ?? "—")</td><td>@row.DurationMs</td></tr> }
+</tbody></table>
+}
+}
+</section>
+}
+</main>
+@code {
+    private record Service(Guid Id, string Name, string Url, string? Description, bool IsEnabled, int CheckIntervalSeconds, int TimeoutSeconds);
+    private record Measurement(DateTimeOffset CheckedAt, string Outcome, int? HttpStatus, long DurationMs);
+    private record Report(int Count, double? AvailabilityPercent, double? MeanDurationMs, Measurement? Latest, Measurement[] History);
+    private Service[]? services;
+    private Service? selected;
+    private Report? report;
+    private string name = "", url = "", search = "", filter = "";
+    private int hours = 24;
+    private string? error;
+    private bool busy;
+    private static string Metric(double? value, string unit) => value.HasValue ? $"{value:N1}{unit}" : "—";
+    private static string Outcome(string value) => value switch { "up" => "Доступен", "timeout" => "Таймаут", "connection_error" => "Ошибка соединения", _ => "Ошибка HTTP" };
+    protected override Task OnInitializedAsync() => Refresh();
+    private async Task Run(Func<HttpClient, Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try { using var api = Clients.CreateClient("Sentinel"); await action(api); }
+        catch (HttpRequestException ex) { error = ex.StatusCode is null ? "API недоступен. Проверьте адрес и запуск API." : $"API вернул HTTP {(int)ex.StatusCode}. Проверьте данные и повторите запрос."; }
+        catch (TaskCanceledException) { error = "Время ожидания API истекло."; }
+        finally { busy = false; }
+    }
+    private async Task Load(HttpClient api) => services = await api.GetFromJsonAsync<Service[]>(
+        $"api/services?searchTerm={Uri.EscapeDataString(search)}" + (filter.Length == 0 ? "" : $"&isEnabled={filter}"));
+    private Task Refresh() => Run(Load);
+    private Task Create() => Run(async api => {
+        using var response = await api.PostAsJsonAsync("api/services", new { name, url });
+        response.EnsureSuccessStatusCode();
+        name = url = "";
+        await Load(api);
+    });
+    private Task Toggle(Service s) => Run(async api => {
+        using var response = await api.PatchAsync($"api/services/{s.Id}/{(s.IsEnabled ? "disable" : "enable")}", null);
+        response.EnsureSuccessStatusCode();
+        await Load(api);
+    });
+    private Task Select(Service s) { selected = s; return ReloadReport(); }
+    private Task ReloadReport() => Run(async api => {
+        report = null;
+        report = await api.GetFromJsonAsync<Report>($"api/services/{selected!.Id}/monitoring?hours={hours}");
+    });
+}
