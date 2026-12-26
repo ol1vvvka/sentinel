@@ -34,3 +34,8 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// точка входа доступна WebApplicationFactory для интеграционных тестов
+public partial class Program
+{
+}
