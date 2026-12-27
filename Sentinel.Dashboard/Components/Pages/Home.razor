@@ -8,17 +8,17 @@
 <section>
 <h2>Регистрация</h2>
 <form @onsubmit="Create" @onsubmit:preventDefault>
-<label>Название<input required maxlength="200" @bind="name" /></label>
-<label>URL<input required type="url" maxlength="2048" @bind="url" /></label>
-<label>Интервал, с<input type="number" min="1" required @bind="interval" /></label>
-<label>Таймаут, с<input type="number" min="1" max="60" required @bind="timeout" /></label>
+<label>Название<input required maxlength="200" @bind="name" @bind:event="oninput" /></label>
+<label>URL<input required type="url" maxlength="2048" @bind="url" @bind:event="oninput" /></label>
+<label>Интервал, с<input type="number" min="1" max="2147483647" step="1" required @bind="interval" @bind:event="oninput" @bind:after="ValidateTiming" /></label>
+<label>Таймаут, с<input type="number" min="1" max="60" step="1" required @bind="timeout" @bind:event="oninput" @bind:after="ValidateTiming" /></label>
 <button disabled="@busy">Добавить сервис</button>
 </form>
 </section>
 <section>
 <h2>Каталог</h2>
 <form @onsubmit="Refresh" @onsubmit:preventDefault>
-<label>Название или URL<input type="search" @bind="search" /></label>
+<label>Название или URL<input type="search" @bind="search" @bind:event="oninput" /></label>
 <label>Мониторинг<select @bind="filter"><option value="">Все сервисы</option><option value="true">Включён</option><option value="false">Отключён</option></select></label>
 <button disabled="@busy">Найти</button>
 </form>
@@ -53,6 +53,7 @@
 }
 </main>
 @code {
+    private record ValidationError(Dictionary<string, string[]>? Errors);
     private record Service(Guid Id, string Name, string Url, string? Description, bool IsEnabled, int CheckIntervalSeconds, int TimeoutSeconds);
     private record Measurement(DateTimeOffset CheckedAt, string Outcome, int? HttpStatus, long DurationMs);
     private record Report(int Count, double? AvailabilityPercent, double? MeanDurationMs, Measurement? Latest, Measurement[] History);
@@ -60,7 +61,8 @@
     private Service? selected;
     private Report? report;
     private string name = "", url = "", search = "", filter = "";
-    private int hours = 24, interval = 60, timeout = 10;
+    private int hours = 24;
+    private string interval = "60", timeout = "10";
     private string? error;
     private bool busy;
     private static string Metric(double? value, string unit) => value.HasValue ? $"{value:N1}{unit}" : "—";
@@ -76,11 +78,36 @@
         catch (TaskCanceledException) { error = "Время ожидания API истекло."; }
         finally { busy = false; }
     }
-    private async Task Load(HttpClient api) => services = await api.GetFromJsonAsync<Service[]>(
-        $"api/services?searchTerm={Uri.EscapeDataString(search)}" + (filter.Length == 0 ? "" : $"&isEnabled={filter}"));
+    private async Task Load(HttpClient api)
+    {
+        services = await api.GetFromJsonAsync<Service[]>(
+            $"api/services?searchTerm={Uri.EscapeDataString(search)}" + (filter.Length == 0 ? "" : $"&isEnabled={filter}"));
+        if (selected is not null && services?.Any(s => s.Id == selected.Id) != true)
+        {
+            selected = null;
+            report = null;
+        }
+    }
     private Task Refresh() => Run(Load);
+    private void ValidateTiming()
+    {
+        error = int.TryParse(interval, out var seconds) && seconds > 0 &&
+            int.TryParse(timeout, out var limit) && limit is >= 1 and <= 60
+            ? null : "Введите целые секунды. Интервал от 1 до 2147483647, таймаут от 1 до 60.";
+    }
     private Task Create() => Run(async api => {
-        using var response = await api.PostAsJsonAsync("api/services", new { name, url, checkIntervalSeconds = interval, timeoutSeconds = timeout });
+        ValidateTiming();
+        if (error is not null) return;
+        using var response = await api.PostAsJsonAsync("api/services", new {
+            name, url, checkIntervalSeconds = int.Parse(interval), timeoutSeconds = int.Parse(timeout)
+        });
+        if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            var problem = await response.Content.ReadFromJsonAsync<ValidationError>();
+            error = problem?.Errors?.Values.SelectMany(messages => messages).FirstOrDefault()
+                ?? "Проверьте название, адрес и время проверки.";
+            return;
+        }
         response.EnsureSuccessStatusCode();
         name = url = search = filter = "";
         await Load(api);
