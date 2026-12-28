@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Sentinel.Api\Sentinel.Api.csproj" />
+    <!-- псевдоним: точка входа Program есть и в API, и в Dashboard -->
+    <ProjectReference Include="..\Sentinel.Dashboard\Sentinel.Dashboard.csproj" Aliases="dashboard" />
     <ProjectReference Include="..\Sentinel.Infrastructure\Sentinel.Infrastructure.csproj" />
   </ItemGroup>
 

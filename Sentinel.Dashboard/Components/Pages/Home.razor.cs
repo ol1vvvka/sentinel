@@ -38,7 +38,12 @@ public partial class Home
     }
     private void Navigate(int index) { page = index; search = filter = ""; }
     private void ResetFilters() { search = filter = ""; }
-    protected override Task OnInitializedAsync() => Refresh();
+    protected override Task OnInitializedAsync()
+    {
+        if (!Demo) return Refresh();
+        StartDemo();
+        return Task.CompletedTask;
+    }
     private async Task Load(HttpClient api)
     {
         services = await api.GetFromJsonAsync<Service[]>("api/services") ?? [];
@@ -48,8 +53,29 @@ public partial class Home
         updated = DateTimeOffset.UtcNow;
         await GetReport(api);
     }
-    private Task Refresh() => Run(Load);
-    private Task ReloadReport() => Run(GetReport);
+    private Task Refresh()
+    {
+        if (!Demo) return Run(Load);
+        StartDemoRefresh();
+        return Task.CompletedTask;
+    }
+
+    private void StartDemoRefresh()
+    {
+        if (selected is not null && selected.IsEnabled && examples.TryGetValue(selected.Id, out var rows))
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (now - rows[0].CheckedAt >= TimeSpan.FromSeconds(selected.CheckIntervalSeconds))
+                examples[selected.Id] = rows.Prepend(rows[0] with { CheckedAt = now }).Take(100).ToArray();
+        }
+        DemoReport();
+    }
+    private Task ReloadReport()
+    {
+        if (!Demo) return Run(GetReport);
+        DemoReport();
+        return Task.CompletedTask;
+    }
     private Task ChangeService(ChangeEventArgs args) =>
         Select(services!.Single(s => s.Id.ToString() == args.Value?.ToString()));
     private Task Select(Service s)
@@ -88,7 +114,26 @@ public partial class Home
             int.TryParse(timeout, out var limit) && limit is >= 1 and <= 60
             ? null : "Введите целые секунды. Интервал от 1 до 2147483647, таймаут от 1 до 60.";
     }
-    private Task Create() => Run(async api => {
+    private Task Create()
+    {
+        if (!Demo) return CreateLive();
+        ValidateTiming();
+        if (error is not null) return Task.CompletedTask;
+        if (string.IsNullOrWhiteSpace(name) || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https"))
+        {
+            error = "Введите название и корректный адрес HTTP или HTTPS.";
+            return Task.CompletedTask;
+        }
+        selected = new Service(Guid.NewGuid(), name.Trim(), uri.AbsoluteUri, null, true, int.Parse(interval), int.Parse(timeout));
+        services = [.. services!, selected];
+        name = url = search = filter = "";
+        CloseForm();
+        page = 1;
+        DemoReport();
+        return Task.CompletedTask;
+    }
+    private Task CreateLive() => Run(async api => {
         ValidateTiming();
         if (error is not null) return;
         using var response = await api.PostAsJsonAsync("api/services", new {
@@ -108,7 +153,15 @@ public partial class Home
         page = 1;
         await Load(api);
     });
-    private Task Toggle(Service s) => Run(async api => {
+    private Task Toggle(Service s)
+    {
+        if (!Demo) return ToggleLive(s);
+        var changed = s with { IsEnabled = !s.IsEnabled };
+        services = services!.Select(x => x.Id == s.Id ? changed : x).ToArray();
+        if (selected?.Id == s.Id) selected = changed;
+        return Task.CompletedTask;
+    }
+    private Task ToggleLive(Service s) => Run(async api => {
         using var response = await api.PatchAsync($"api/services/{s.Id}/{(s.IsEnabled ? "disable" : "enable")}", null);
         response.EnsureSuccessStatusCode();
         await Load(api);

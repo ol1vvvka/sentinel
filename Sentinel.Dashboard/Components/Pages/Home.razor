@@ -1,10 +1,9 @@
-@page "/"
 @inject IJSRuntime JS
 <PageTitle>Sentinel · @Pages[page]</PageTitle>
 
 <main inert="@creating" class="shell" aria-busy="@busy">
     <header class="top glass">
-        <a class="brand" href="/"><span class="mark"></span>Sentinel</a>
+        <a class="brand" href="@(Demo ? "/demo" : "/cabinet")"><span class="mark"></span>Sentinel</a>
         <nav aria-label="Разделы">
             @for (int i = 0; i < Pages.Length; i++)
             {
@@ -15,6 +14,17 @@
             }
         </nav>
         <div class="tools">
+            @if (Demo)
+            {
+                <a class="exit" href="/" data-enhance-nav="false" title="Выйти из деморежима" aria-label="Выйти из деморежима"><Glyph Name="exit"/></a>
+            }
+            else
+            {
+                <form action="/account/logout" method="post" data-enhance="false">
+                    <AntiforgeryToken/>
+                    <button class="exit" title="Выйти из кабинета" aria-label="Выйти из кабинета"><Glyph Name="exit"/></button>
+                </form>
+            }
             <div class="theme" role="group" aria-label="Оформление">
                 <button class="light" type="button" aria-label="Светлая тема" title="Светлая тема" @onclick="UseLight"><Glyph Name="sun"/></button>
                 <button class="dark" type="button" aria-label="Тёмная тема" title="Тёмная тема" @onclick="UseDark"><Glyph Name="moon"/></button>
@@ -22,6 +32,10 @@
             <button class="square" title="Обновить данные" aria-label="Обновить данные" disabled="@busy" @onclick="Refresh"><Glyph Name="refresh"/></button>
         </div>
     </header>
+    @if (Demo)
+    {
+        <aside class="demo-strip"><span>Демо · Пример данных</span><a href="/" data-enhance-nav="false">Войти в кабинет <Glyph Name="arrow"/></a></aside>
+    }
 
     @if (!creating && error is not null)
     {
@@ -200,7 +214,8 @@
                     <label>Интервал, с<input type="number" min="1" max="2147483647" step="1" required @bind="interval" @bind:event="oninput" @bind:after="ValidateTiming" /></label>
                     <label>Таймаут, с<input type="number" min="1" max="60" step="1" required @bind="timeout" @bind:event="oninput" @bind:after="ValidateTiming" /></label>
                 </div>
-                <p>Проверки начнутся, когда оператор разрешит этот URL и включит движок мониторинга.</p>
+                @if (Demo) { <p>Изменения действуют до перезагрузки. Сетевые запросы к вашему сервису отключены.</p> }
+            else { <p>Проверки начнутся, когда оператор разрешит этот URL и включит движок мониторинга.</p> }
                 <button class="primary" disabled="@busy">Добавить сервис</button>
             </form>
         </section>
