@@ -25,7 +25,7 @@ jobs:
     steps:
       # Получение исходного кода
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Установка .NET SDK согласно global.json
       - name: Setup .NET SDK
