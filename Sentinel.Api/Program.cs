@@ -1,6 +1,7 @@
 using Sentinel.Infrastructure;
 using Sentinel.Application;
 using Sentinel.Api.Exceptions;
+using Sentinel.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,8 +10,12 @@ var connectionString =
     ?? throw new InvalidOperationException(
         "Строка подключения SentinelDb не настроена.");
 
+var ownerKey = OwnerKey.Load(builder.Configuration[OwnerKey.FileSetting]);
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
+if (builder.Configuration.GetValue<bool>("Monitoring:Enabled"))
+    builder.Services.AddHostedService<Sentinel.Api.Monitoring.MonitoringWorker>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -28,6 +33,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseOwnerKey(ownerKey);
 
 app.UseAuthorization();
 

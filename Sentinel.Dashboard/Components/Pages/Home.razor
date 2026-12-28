@@ -1,7 +1,223 @@
-﻿@page "/"
+@inject IJSRuntime JS
+<PageTitle>Sentinel · @Pages[page]</PageTitle>
 
-<PageTitle>Home</PageTitle>
+<main inert="@creating" class="shell" aria-busy="@busy">
+    <header class="top glass">
+        <a class="brand" href="@(Demo ? "/demo" : "/cabinet")"><span class="mark"></span>Sentinel</a>
+        <nav aria-label="Разделы">
+            @for (int i = 0; i < Pages.Length; i++)
+            {
+                var index = i;
+                <button aria-current="@(page == index ? "page" : null)" @onclick="() => Navigate(index)">
+                    <Glyph Name="@Icons[index]" />@Pages[index]
+                </button>
+            }
+        </nav>
+        <div class="tools">
+            @if (Demo)
+            {
+                <a class="exit" href="/" data-enhance-nav="false" title="Выйти из деморежима" aria-label="Выйти из деморежима"><Glyph Name="exit"/></a>
+            }
+            else
+            {
+                <form action="/account/logout" method="post" data-enhance="false">
+                    <AntiforgeryToken/>
+                    <button class="exit" title="Выйти из кабинета" aria-label="Выйти из кабинета"><Glyph Name="exit"/></button>
+                </form>
+            }
+            <div class="theme" role="group" aria-label="Оформление">
+                <button class="light" type="button" aria-label="Светлая тема" title="Светлая тема" @onclick="UseLight"><Glyph Name="sun"/></button>
+                <button class="dark" type="button" aria-label="Тёмная тема" title="Тёмная тема" @onclick="UseDark"><Glyph Name="moon"/></button>
+            </div>
+            <button class="square" title="Обновить данные" aria-label="Обновить данные" disabled="@busy" @onclick="Refresh"><Glyph Name="refresh"/></button>
+        </div>
+    </header>
+    @if (Demo)
+    {
+        <aside class="demo-strip"><span>Демо · Пример данных</span><a href="/" data-enhance-nav="false">Войти в кабинет <Glyph Name="arrow"/></a></aside>
+    }
 
-<h1>Hello, world!</h1>
+    @if (!creating && error is not null)
+    {
+        <div role="alert">@error <button disabled="@busy" @onclick="Refresh">Повторить</button></div>
+    }
 
-Welcome to your new app.
+    <div class="heading">
+        <div>
+            @if (selected is not null && page != 1)
+            {
+                <div class="service-title">
+                    <h1>@selected.Name</h1>
+                    <label class="picker" title="Выбрать сервис">
+                        <Glyph Name="down"/>
+                        <select aria-label="Выбрать сервис" disabled="@busy" value="@selected.Id" @onchange="ChangeService">
+                            @foreach (var s in services ?? [])
+                            {
+                                <option value="@s.Id">@s.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <span class="badge @StateClass"><i></i>@Status</span>
+                </div>
+                <div class="address"><Glyph Name="globe"/>@selected.Url</div>
+            }
+            else
+            {
+                <h1>@(page == 1 ? "Сервисы" : Pages[page])</h1>
+            }
+        </div>
+        <div class="actions">
+            @if (page != 1 && selected is not null)
+            {
+                <div class="period glass" role="group" aria-label="Период отчёта">
+                    @foreach (var h in new[] { 1, 24, 168, 720 })
+                    {
+                        <button disabled="@busy" aria-pressed="@(hours == h ? "true" : "false")" @onclick="() => Period(h)">@PeriodName(h)</button>
+                    }
+                </div>
+            }
+            @if (services is { Length: > 0 }) { <button class="primary" disabled="@busy" @onclick="NewService"><Glyph Name="plus"/>Добавить сервис</button> }
+        </div>
+    </div>
+
+    @if (services is { Length: > 0 } && selected is not null)
+    {
+        @if (page == 0)
+        {
+            <div class="panels">
+                <section class="glass response">
+                    <div class="head"><h2><Glyph Name="pulse"/>Время ответа</h2><span class="muted">Среднее за период</span></div>
+                    <div class="value">@Number(report?.MeanDurationMs) <small>мс</small></div>
+                    <LatencyChart Data="@Series" />
+                </section>
+                <section class="glass uptime">
+                    <div class="head"><h2><Glyph Name="check"/>Доступность</h2></div>
+                    <div class="dial">
+                        <svg viewBox="0 0 200 200" role="img" aria-label="Доступность за период">
+                            <defs><linearGradient id="lime" x1="0%" y1="0%" x2="95%" y2="95%">
+                                <stop stop-color="var(--green)"/><stop offset="1" stop-color="var(--mint)"/>
+                            </linearGradient></defs>
+                            <circle cx="100" cy="100" r="95" pathLength="300" stroke="var(--ticks)" stroke-width="5" stroke-dasharray="0.8 2.2"/>
+                            <circle cx="100" cy="100" r="81" stroke="var(--track)" stroke-width="13"/>
+                            @if (report?.AvailabilityPercent is > 0)
+                            {
+                                <circle cx="100" cy="100" r="81" pathLength="100" stroke="url(#lime)" stroke-width="13" stroke-dasharray="@(Invariant(report.AvailabilityPercent.Value)) 100" transform="rotate(-90 100 100)" />
+                            }
+                        </svg>
+                        <div><Glyph Name="pulse"/><strong>@Number(report?.AvailabilityPercent)<small>%</small></strong><span>@PeriodName(hours)</span></div>
+                    </div>
+                    <div class="split"><span>Всего проверок</span><strong>@(report?.Count.ToString("N0") ?? "—")</strong></div>
+                </section>
+            </div>
+        }
+
+        @if (page != 2)
+        {
+            <section class="glass catalog">
+                <div class="head">
+                    <h2><Glyph Name="layers"/>Сервисы <span class="counter">@services.Length</span></h2>
+                    <div class="filters">
+                        <label class="find"><Glyph Name="search"/><input type="search" aria-label="Название или URL" placeholder="Поиск сервисов" @bind="search" @bind:event="oninput" /></label>
+                        <label class="dropdown"><select aria-label="Мониторинг" @bind="filter"><option value="">Все сервисы</option><option value="true">Включён</option><option value="false">Отключён</option></select><Glyph Name="down"/></label>
+                    </div>
+                </div>
+                <div class="columns"><span>Сервис</span><span>Мониторинг</span><span>Интервал</span><span>Таймаут</span><span>Отчёт</span></div>
+                @foreach (var s in Catalog)
+                {
+                    <article @key="s.Id" class="@(s.Id == selected.Id ? "chosen" : "")">
+                        <button class="identity" @onclick="() => Select(s)" disabled="@busy">
+                            <span class="tile"><Glyph Name="globe"/></span>
+                            <span><strong>@s.Name</strong><small>@s.Url</small></span>
+                        </button>
+                        <button class="toggle" role="switch" aria-checked="@(s.IsEnabled ? "true" : "false")" aria-label="@((s.IsEnabled ? "Отключить " : "Включить ") + s.Name)" disabled="@busy" @onclick="() => Toggle(s)">
+                            <span></span>@(s.IsEnabled ? "Включён" : "Отключён")
+                        </button>
+                        <span class="seconds"><b>Интервал </b>@s.CheckIntervalSeconds с</span>
+                        <span class="seconds"><b>Таймаут </b>@s.TimeoutSeconds с</span>
+                        <button class="square link" disabled="@busy" aria-label="Отчёт @s.Name" title="Открыть отчёт" @onclick="() => Select(s)"><Glyph Name="arrow"/></button>
+                    </article>
+                }
+                @if (!Catalog.Any())
+                {
+                    <p class="placeholder">Сервисы не найдены. <button @onclick="ResetFilters">Сбросить фильтры</button></p>
+                }
+            </section>
+        }
+
+        @if (page == 2)
+        {
+            <section class="glass log">
+                <div class="head"><h2><Glyph Name="history"/>История проверок</h2><button @onclick="ReloadReport" disabled="@busy"><Glyph Name="refresh"/>Обновить</button></div>
+                <p>@selected.Description</p>
+                <p>Интервал @selected.CheckIntervalSeconds с · Таймаут @selected.TimeoutSeconds с · Время UTC</p>
+                @if (report is not null)
+                {
+                    <p>Проверок за период: @report.Count · Доступность: @Metric(report.AvailabilityPercent, "%") · Среднее время: @Metric(report.MeanDurationMs, " мс")</p>
+                    @if (report.History.Length > 0)
+                    {
+                        <table><thead><tr><th>Время UTC</th><th>Результат</th><th>HTTP</th><th>Время, мс</th></tr></thead><tbody>
+                        @foreach (var row in report.History)
+                        {
+                            <tr><td>@row.CheckedAt.UtcDateTime.ToString("u")</td><td class="@(row.Outcome == "up" ? "ok" : "fail")">@Outcome(row.Outcome)</td><td>@(row.HttpStatus?.ToString() ?? "—")</td><td>@row.DurationMs</td></tr>
+                        }
+                        </tbody></table>
+                    }
+                    else { <p class="placeholder">За выбранный период проверок нет.</p> }
+                }
+            </section>
+        }
+        @if (page == 0)
+        {
+            <section class="glass recent">
+                <div class="head"><h2><Glyph Name="history"/>Последние проверки</h2>
+                    <button class="more" @onclick="() => Navigate(2)">Вся история <Glyph Name="right"/></button></div>
+                @if (report?.History.Length > 0)
+                {
+                    @foreach (var row in report.History.Take(5))
+                    {
+                        <div class="event"><span class="@(row.Outcome == "up" ? "ok" : "fail")"><i></i>@Outcome(row.Outcome)</span>
+                            <span>@row.CheckedAt.UtcDateTime.ToString("dd.MM · HH:mm:ss") UTC</span>
+                            <span>HTTP @(row.HttpStatus?.ToString() ?? "—")</span><span>@row.DurationMs мс</span></div>
+                    }
+                }
+                else { <p class="placeholder">За выбранный период проверок нет.</p> }
+            </section>
+        }
+    }
+    else if (services is null && busy)
+    {
+        <div class="glass placeholder" role="status">Загружаем сервисы…</div>
+    }
+    else if (services is { Length: 0 })
+    {
+        <section class="glass start">
+            <Glyph Name="server"/><h2>Добавьте первый сервис</h2>
+            <p>Зарегистрируйте адрес, чтобы увидеть время ответа и доступность.</p>
+            <button class="primary" @onclick="NewService"><Glyph Name="plus"/>Добавить сервис</button>
+        </section>
+    }
+    @if (updated is not null)
+    {
+        <footer>Данные обновлены в @updated.Value.UtcDateTime.ToString("HH:mm:ss") UTC</footer>
+    }
+</main>
+@if (creating)
+{
+    <div class="veil" @onclick="CloseForm">
+        <section class="glass dialog" role="dialog" aria-modal="true" aria-labelledby="create-title" @onclick:stopPropagation @onkeydown="HandleKey">
+            <div class="head"><h2 id="create-title">Добавить сервис</h2><button aria-label="Закрыть" class="square" @onclick="CloseForm"><Glyph Name="close"/></button></div>
+            @if (error is not null) { <p role="alert">@error</p> }
+            <form @onsubmit="Create" @onsubmit:preventDefault>
+                <label>Название<input @ref="nameField" required maxlength="200" placeholder="Клиентский API" @bind="name" @bind:event="oninput" /></label>
+                <label>URL<input required type="url" maxlength="2048" placeholder="https://example.com/health" @bind="url" @bind:event="oninput" /></label>
+                <div class="pair">
+                    <label>Интервал, с<input type="number" min="1" max="2147483647" step="1" required @bind="interval" @bind:event="oninput" @bind:after="ValidateTiming" /></label>
+                    <label>Таймаут, с<input type="number" min="1" max="60" step="1" required @bind="timeout" @bind:event="oninput" @bind:after="ValidateTiming" /></label>
+                </div>
+                @if (Demo) { <p>Изменения действуют до перезагрузки. Сетевые запросы к вашему сервису отключены.</p> }
+            else { <p>Проверки начнутся, когда оператор разрешит этот URL и включит движок мониторинга.</p> }
+                <button class="primary" disabled="@busy">Добавить сервис</button>
+            </form>
+        </section>
+    </div>
+}

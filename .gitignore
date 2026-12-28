@@ -485,3 +485,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# локальные данные владельца и архивы передачи
+owner.json
+Sentinel_agent_handoff_*.zip

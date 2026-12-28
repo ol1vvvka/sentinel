@@ -1,0 +1,82 @@
+@page "/"
+@inject IJSRuntime JS
+@inject WorkspaceInfo Workspace
+@using Microsoft.AspNetCore.Components.Authorization
+
+<PageTitle>Sentinel · Вход</PageTitle>
+<main class="entry">
+    <header>
+        <a class="brand" href="/"><span class="mark"></span>Sentinel</a>
+        <div class="theme" role="group" aria-label="Оформление">
+            <button type="button" class="light" title="Светлая тема" aria-label="Светлая тема" @onclick="UseLight"><Glyph Name="sun"/></button>
+            <button type="button" class="dark" title="Тёмная тема" aria-label="Тёмная тема" @onclick="UseDark"><Glyph Name="moon"/></button>
+        </div>
+    </header>
+    <div class="welcome">
+        <div class="world">
+            <div class="planet" role="img" aria-label="Планета Sentinel"></div>
+            <h1>Мониторинг <br/><span>доступности</span></h1>
+            <p>Проверяйте работу сервисов, отслеживайте время ответа и изучайте историю сбоев.</p>
+        </div>
+        <section class="glass auth">
+            <h2>Личный кабинет</h2>
+            <AuthorizeView>
+                <Authorized>
+                    <p>@context.User.Identity?.Name</p>
+                    <a class="primary" data-enhance-nav="false" href="/cabinet">Открыть кабинет <Glyph Name="arrow"/></a>
+                    <form action="/account/logout" method="post">
+                        <AntiforgeryToken/>
+                        <button class="leave">Выйти</button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    @if (Limited)
+                    {
+                        <div role="alert">Слишком много попыток. Повторите через минуту.</div>
+                    }
+                    else if (Invalid)
+                    {
+                        <div role="alert">@(Workspace.IsConfigured ? "Проверьте почту и пароль." : "Владелец кабинета ещё не создан.")</div>
+                    }
+                    <form action="/account/login" method="post">
+                        <AntiforgeryToken/>
+                        <label>Электронная почта
+                            <input name="email" type="email" autocomplete="username" required placeholder="name@example.com" maxlength="254" />
+                        </label>
+                        <label>Пароль
+                            <span class="secret">
+                                <input name="password" type="@(visible ? "text" : "password")" autocomplete="current-password" maxlength="256" placeholder="Введите пароль" required />
+                                <button type="button" aria-label="@(visible ? "Скрыть пароль" : "Показать пароль")" @onclick="() => visible = !visible">
+                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                                        @if (visible) { <path d="M3 3L21 21"/> }
+                                    </svg>
+                                </button>
+                            </span>
+                        </label>
+                        <button type="submit" class="primary">Войти в кабинет <Glyph Name="arrow"/></button>
+                    </form>
+                    @if (!Workspace.IsConfigured)
+                    {
+                        <details>
+                            <summary>Как настроить первый вход?</summary>
+                            <p>В корне проекта выполните команду, задайте почту и пароль, затем перезапустите API и Dashboard.</p>
+                            <code>dotnet run --project Sentinel.Dashboard -- --setup-owner</code>
+                        </details>
+                    }
+                </NotAuthorized>
+            </AuthorizeView>
+            <div class="divider">или</div>
+            <a class="demo-link" href="/demo" data-enhance-nav="false"><Glyph Name="play"/>Демонстрационный режим</a>
+            <p class="note">Без регистрации, на примере пяти сервисов</p>
+        </section>
+    </div>
+</main>
+
+@code {
+    [SupplyParameterFromQuery(Name = "invalid")] public bool Invalid { get; set; }
+    [SupplyParameterFromQuery(Name = "limited")] public bool Limited { get; set; }
+    private bool visible;
+    private async Task UseLight() => await JS.InvokeVoidAsync("sentinelTheme.set", "light");
+    private async Task UseDark() => await JS.InvokeVoidAsync("sentinelTheme.set", "dark");
+}
