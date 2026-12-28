@@ -1,0 +1,86 @@
+@using System.Globalization
+@if (Data.Length == 0)
+{
+    <div class="placeholder chart-empty"><Glyph Name="pulse"/>Нет измерений за период</div>
+}
+else
+{
+    <div class="chart">
+        <div class="scale">
+            @for (int i = 4; i >= 0; i--)
+            {
+                <span>@(ceiling * i / 4)</span>
+            }
+        </div>
+        <div class="plot">
+            <svg viewBox="0 0 640 200" preserveAspectRatio="none" aria-label="Длительность проверок в миллисекундах" role="img">
+                <defs>
+                    <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
+                        <stop stop-color="var(--green)" stop-opacity=".42" />
+                        <stop offset="1" stop-color="var(--green)" stop-opacity="0" />
+                    </linearGradient>
+                </defs>
+                @if (Data.Length > 1)
+                {
+                    <path fill="url(#wash)" d="@(line + " L640 200 L0 200 Z")" />
+                    <path class="trace" d="@line" fill="none" stroke="var(--green)" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                }
+            </svg>
+            @for (int i = 0; i < Data.Length; i++)
+            {
+                var j = i;
+                var point = Data[j];
+                var position = positions[j];
+                var hint = $"{point.CheckedAt.UtcDateTime:u} · {point.DurationMs} мс · {point.Outcome}";
+                <span class="probe @(j == Data.Length - 1 ? "last" : "")" style="left:@(F(position))%;width:@(F(Math.Min(5d, 100d / Data.Length)))%">
+                    <i style="top:@(F(100d - point.DurationMs * 100d / ceiling))%"></i>
+                    <span class="tip @(position > 65 ? "west" : position < 35 ? "east" : "")">@hint</span>
+                </span>
+            }
+            <div class="axis">
+                @for (int tick = 0; tick <= divisions; tick++)
+                {
+                    var stamp = Data[0].CheckedAt.AddTicks(span.Ticks * tick / Math.Max(1, divisions));
+                    <span>@stamp.UtcDateTime.ToString(format)</span>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="caption"><span>UTC · измерений: @Data.Length</span><span>Макс. @Data.Max(m => m.DurationMs) мс</span></div>
+}
+@code {
+    public record Sample(DateTimeOffset CheckedAt, long DurationMs, string Outcome);
+    [Parameter, EditorRequired] public Sample[] Data { get; set; } = [];
+    private double[] positions = [];
+    private int divisions;
+    private TimeSpan span;
+    private long ceiling;
+    private string line = "", format = "";
+    private static string F(double x) => x.ToString("0.###", CultureInfo.InvariantCulture);
+
+    protected override void OnParametersSet()
+    {
+        if (Data.Length == 0) return;
+        ceiling = 4 * (long)Math.Ceiling(Math.Max(1, Data.Max(x => x.DurationMs)) * 1.15 / 4);
+        span = Data[^1].CheckedAt - Data[0].CheckedAt;
+        divisions = Math.Min(5, Math.Min(Data.Length - 1, (int)span.TotalSeconds));
+        format = span.TotalDays >= 1 ? "dd.MM HH:mm" : span.TotalMinutes < 5 ? "HH:mm:ss" : "HH:mm";
+        var path = new System.Text.StringBuilder();
+        positions = new double[Data.Length];
+        for (int i = 0; i < Data.Length; i++)
+        {
+            positions[i] = span.Ticks > 0
+                ? (Data[i].CheckedAt - Data[0].CheckedAt).Ticks * 100d / span.Ticks
+                : 100d * i / Math.Max(1, Data.Length - 1);
+            var x = positions[i] * 6.4;
+            var y = 200 - Data[i].DurationMs * 200d / ceiling;
+            if (i == 0) path.Append($"M0 {F(y)}");
+            else
+            {
+                var mid = F((x + positions[i - 1] * 6.4) / 2);
+                path.Append($" C{mid} {F(200 - Data[i-1].DurationMs * 200d / ceiling)} {mid} {F(y)} {F(x)} {F(y)}");
+            }
+        }
+        line = path.ToString();
+    }
+}
