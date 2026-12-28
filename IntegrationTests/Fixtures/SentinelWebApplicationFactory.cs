@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using System.Net.Http.Headers;
 
 namespace Sentinel.IntegrationTests.Fixtures
 {
@@ -9,6 +10,7 @@ namespace Sentinel.IntegrationTests.Fixtures
         : WebApplicationFactory<Program>
     {
         private readonly PostgreSqlFixture _fixture;
+        private readonly OwnerFile _owner = OwnerFile.WithKey();
 
         public SentinelWebApplicationFactory(PostgreSqlFixture fixture)
         {
@@ -20,6 +22,7 @@ namespace Sentinel.IntegrationTests.Fixtures
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+            builder.UseSetting("SENTINEL_OWNER_FILE", _owner.Path);
 
             // подменяем строку подключения, чтобы HTTP-тесты не обращались к основной базе приложения.
             builder.UseSetting(
@@ -35,6 +38,19 @@ namespace Sentinel.IntegrationTests.Fixtures
                             _fixture.ConnectionString
                     });
             });
+        }
+
+        protected override void ConfigureClient(HttpClient client)
+        {
+            base.ConfigureClient(client);
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", _owner.Key);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) _owner.Dispose();
         }
     }
 }
