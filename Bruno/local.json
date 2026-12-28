@@ -7,6 +7,13 @@
       "type": "text",
       "enabled": true,
       "secret": false
+    },
+    {
+      "name": "apiKey",
+      "value": "",
+      "type": "text",
+      "enabled": true,
+      "secret": true
     }
   ],
   "info": {
