@@ -40,7 +40,7 @@ svg.icon {width:19px;height:19px;flex-shrink:0}
 }
 .top {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:13px 22px;gap:20px}
 .brand {font-size:25px;font-weight:680;letter-spacing:-1px;gap:11px;color:inherit;text-decoration:none;justify-self:start}
-.brand img {width:33px;height:36px;filter:drop-shadow(0 0 12px #b8e35133)}
+.mark {display:block;flex:none;width:40px;height:40px;background:var(--green);-webkit-mask:url(sentinel.svg) center/contain no-repeat;mask:url(sentinel.svg) center/contain no-repeat}
 nav,.tools,.period,.actions,.filters {gap:6px}
 nav button,.tools button,.period button {color:var(--mute)}
 nav button {padding:10px 19px;font-size:15px}
